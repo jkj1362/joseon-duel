@@ -193,19 +193,50 @@ The AI never sees your plan. Enemies plan **in order (A, B, C…)** and each one
 |---|---|---|---|
 | HP | 10 | 6 | 8 |
 | Allowed actions | move, melee, guard (**no ranged**) | all four | all four |
-| Role | Chases and fights in your square | Keeps its distance and shoots | Flexible: prefers melee, but backs off and shoots when it makes sense |
+| Role | Chases and fights in your square | Keeps its distance and shoots | Enemy leader: picks one player and brings the others down on it; prefers melee but shoots when it makes sense |
 | Candidate mix | 3 of 4: **chase plan** (walk toward the target, then melee 70% / guard 30% once on its square); 1 of 4: random | 1 of 4 each: random, **snipe** (shoot from here 80%, else guard, or melee if on the target), **kite** (if within 1 square, back away 70% of the time leaving AP to shoot, then shoot), **approach** (step in until the target is within reach `AP−1`, then shoot) | cycle of 6: random, chase (shooting allowed), chase without shooting ×2, kite, approach |
-| Target | nearest 70% / random 30% — **ignores heat** | **always shooter-minded**: heat-aware (§4.5) | **mode drawn each round**: shooter-minded (heat-aware, like the Sniper) with probability **10%** if a player is on its own square, **40%** if one is adjacent, **70%** if farther; otherwise melee-minded (like the Chaser) |
+| Target | nearest 70% / random 30% — **ignores heat** | **always shooter-minded**: heat-aware (§4.5) | **Finisher:** a weighted-random **weak target** (wounded, hot, isolated, reachable; see below). The **mode coin** (shooter-minded with probability **10%** if a player is on its own square, **40%** if one is adjacent, **70%** if farther) only sets how strongly it aims at it |
 | Distance at the end | `−0.5 × d`, `+0.6` on a player's square (wants your square) | `+0.6 × min(d, 2)`, `−0.8` on a player's square (can't shoot you there), `−1.5` if it ends **out of its own shooting reach** | `−0.2 × d`, `+0.3` on a player's square (likes it close, doesn't insist) |
 | Action taste | melee `+0.35` for the first, `+0.08` each extra; ranged plans that cost 3+ `−0.25` | ranged `+0.35` each; melee `−0.3` each (`−0.2` when a player is adjacent); with a player adjacent guard `+0.2` each | melee `+0.35` first, `+0.08` extra; ranged `+0.12` (up to 2) |
-| Special | **Closes in first:** if no player is on its square and the plan's first action isn't a move, `−0.8` (a sure kill still outweighs it). Gang-up plans | **Retreats first:** with a player adjacent, a plan that ends farther from it gets `+1.1`, then it chooses guard or melee. No gang-up plans | **Hurt, so it backs off:** at half HP or less with a player adjacent, a plan that ends farther away gets `+0.8` (details below). Gang-up plans |
+| Special | **Closes in first:** if no player is on its square and the plan's first action isn't a move, `−0.8` (a sure kill still outweighs it). Gang-up plans | **Retreats first:** with a player adjacent, a plan that ends farther from it gets `+1.1`, then it chooses guard or melee. No gang-up plans | **Joint Command:** from round 2, 1 AP, up to 2 followers, 2 rounds (details below). No retreat rule. Gang-up plans |
 
-**Hybrid Fighter: "hurt, so it backs off" in detail.** (`near`, `maxHpOf`, score bonus `+0.8`)
+**Hybrid Fighter: Finisher and Joint Command (implemented).** (`pickTarget`, `targetScore`, `prepareCommand`, `CMD`)
 
-- **Trigger (all three at once, checked when the plan is made):** (1) the nearest player is within 1 square, on its own square or adjacent, diagonals included; (2) the Hybrid has **at most half of its max HP** (8 max, so 4 or less: usually after about two hits); (3) the candidate plan **ends farther from that player than the Hybrid stands now** (final position after the plan's last move, Chebyshev distance to the player's *current* square).
-- **Effect:** such a plan gets a flat `+0.8`. It is not a command. The normal score still counts: the Hybrid's distance term (`−0.2 × d`, `+0.3` on a player's square) and its melee taste (`+0.35`) pull it back towards fighting, the simulations show whether the player simply follows and hits it anyway, and the **lethal priority** (`+3` per kill, `+8` for a wipe) still beats the retreat bonus, so a Hybrid that can finish someone off keeps attacking.
-- **What it produces:** a hurt Hybrid next to you usually steps away with one move and spends the remaining AP on a shot (`ranged +0.12`) or a guard; kite and approach plans in its candidate mix (2 of every 6) supply those shapes. It does not run away every round: with a healthy HP, or with nobody adjacent, nothing changes.
-- **Limits (honest notes):** despite the old label "cornered", the rule does **not** look at walls, escape squares or other enemies; it only compares the final distance to the nearest player. It uses the nearest player's position *now*, not where that player will go (the simulations cover that). It ignores the Chaser and the Sniper (the Sniper has its own, stronger retreat rule: `+1.1` whenever a player is adjacent, at any HP). It applies in both of the Hybrid's modes (shooter-minded or melee-minded).
+*Finisher (every round)*
+
+- The Hybrid draws one **weak target** with a weighted random pick (softmax over the target score below), once per round.
+- Candidate plans aim at it with probability **65%** when shooter-minded and **40%** when melee-minded; hurting it counts **×2** / **×1.5** in the score. The mode coin (10% / 40% / 70% by distance) only sets that strength now.
+- Heat is one term of the target score, so the Hybrid still reacts to campers, in both modes.
+
+*Target score* (used for the Finisher and for choosing the command's target)
+
+| Term | Value |
+|---|---|
+| Wounded | `3 × (1 − HP / max HP)` |
+| Heat | `0.7 × min(heat, 3)` |
+| Isolation | `1 ×` distance to the nearest ally, capped at 3 and divided by 3 |
+| Reachability | `1.5 ×` the share of the followers (for the Finisher: itself) that can reach it this round (melee: move cost ≤ AP−1; ranged: distance ≤ AP−1) |
+| Rotation (commands only) | `−1` if it was the previous command's target |
+
+The pick is random with weight `exp(score / 0.8)`, so the best target is likely but not certain.
+
+*Joint Command*
+
+- **When:** round 2 or later, no command active, not the cooldown round, a Hybrid alive, and at least one other enemy to follow. Exactly one Hybrid is asked per round: random among the living Hybrids, excluding the previous commander when another one is alive.
+- **Setup:** up to 2 followers are drawn first (random), then the target is chosen with the target score computed for those followers.
+- **Decision:** the commander plans twice: normally, and with the command (1 AP less, the plan starts with the `📢` action). The command is issued when its best plan score plus `0.35 × followers + 0.5 × target quality` (`score / 3`, capped at 1) beats the normal plan's best score (`CMD_BASE`, `CMD_Q`). So it can decline.
+- **Order:** the commander plans first; the other enemies plan after it.
+- **Followers (and the commander itself):** the target counts as a hot player: aim 90%, hurting it weighs `×3.5` (`CMD_W`), the Sniper's heat target is replaced by the command's target, and a Chaser's distance term and closing-in rule are measured to the target, with its pull `×1.8` (`CMD_PULL`).
+- **Duration:** the round it is issued and the next one (`CMD_ROUNDS`), 1 AP only at issue. It ends at the start of a round when two rounds have passed or when the commander or the target is dead; that round is the shared **cooldown** (`cmdCool`). A dead follower is not replaced. Nothing is stored in the battle itself, so a command never changes the board.
+- **Shown as:** `📢` badge on the commander's first step, `📢` on the commander and followers and `🎯` on the target (on the board and in the cards), a banner `📢 협공 지휘 n/2` with the target, and a battle-log line.
+- **Counter-play:** the plan is visible; moving or guarding the target, or killing the commander, ends the second round.
+
+*Measured so far (first small tests, to be tuned in play)*
+
+- The commander issues the command in about 77–83% of the rounds where it may (25 of 30, 23 of 30).
+- Sniper followers engage the target (end within 1 square or shoot it) far more often: about 4 → 20 of 40 on 4×4.
+- Chaser followers close in only slightly (average end distance to the target 2.00 → 1.85 on 4×4, 1.68 → 1.55 on 5×5): many cannot reach it within one round's AP anyway. `CMD_PULL` and `CMD_W` are the knobs.
+- A robustness fix came with it: when a plan generator finds no legal move it now falls back to a guard instead of failing.
 
 ### 4.4 Rules shared by all types
 
@@ -277,8 +308,8 @@ Short version: every enemy, whatever its type, scores plans with the same set of
 
 **Who reacts**
 
-- **Reacts:** Ranged Sniper (always); Hybrid Fighter only in shooter mode.
-- **Ignores heat:** Chaser, and the Hybrid in melee mode. Distance decides for them.
+- **Reacts:** Ranged Sniper (always); the Hybrid Fighter through its Finisher target score (heat is one of its terms).
+- **Ignores heat:** Chaser (distance decides for it, except that under a command the commanded target counts).
 
 **Notes**
 
@@ -362,11 +393,56 @@ Implemented first pass: click a unit card (or a character on the map) to select 
 Open questions:
 - How a 9-action plan (3 characters × 3+ AP) stays readable on a crowded board.
 - **Crowd cap (currently 4 per square).** It keeps squares readable, limits a lone character to at most 3 enemies in one clash, and makes occupying a square a way to block movement. The costs are blocked moves (a "failed" move can feel unfair), random tie-breaks when units race for the last spot, and it only matters at larger scales (on 3×3 with 3 units it never triggers). Without a cap, up to 8 units could stack on one square and the enemies could dogpile a single character. Open: should the cap scale with the map, or be per side (e.g. max 3 each)?
-- Smarter enemy targeting (focus-fire the weakest character, protect their own, split up).
+- Smarter enemy targeting (focus-fire the weakest character, protect their own, split up). The focus-fire part is now the Hybrid's Joint Command (see Special enemies below).
 
 ### Special enemies
 - **Bosses** with bigger clash ranges (6–10).
 - **Hidden-information enemies:** a boss may hide part or all of its plan while normal enemies stay fully revealed. This is the intended home for the hidden-information idea (see §10).
+
+### Hybrid Fighter redesign: Finisher and Joint Command (implemented; weights still to be tuned)
+
+The Hybrid Fighter's identity is the **enemy leader that picks one player character and brings everyone down on it**. It replaces "hurt, so it backs off" (§4.3). Reasons for the choice: its target rule does not overlap the Chaser's (nearest) or the Sniper's (highest heat); a "retreat when hurt" rule overlapped the Sniper's retreat and dragged fights out; an "angrier when hurt" rule would make it too close to a Chaser; and a guard-counter type would almost never trigger, because the player sees every enemy plan and a blocked enemy only gives bonus AP.
+
+**Two parts**
+
+| Part | What it does |
+|---|---|
+| **Finisher (its own target rule)** | The Hybrid weighs one player character, the *weak target*, more heavily than the others. In shooter mode it tries to finish it with its own ranged shots (ranged damage 2). Same weighting style as heat: a weight, never a fixed command. |
+| **Joint Command (a special action)** | The Hybrid spends AP to *command*. Up to **2 other enemies, chosen at random**, then treat the weak target as their focus target in their own planning. |
+
+**Decided rules**
+
+- **Cost:** **1 AP** (decided). It deals no damage and shows as a `📢` badge.
+- **When:** the Hybrid can command from the **second round of a stage** on (decided: never in round 1). It does not need anyone to be hurt.
+- **Range:** none. It works on **every map**, and the target does not need to be reachable by movement or ranged shots. Followers that cannot reach the target simply close in on it with their normal chase plans.
+- **Followers:** at most **2**, picked at **random** among the other enemies (other Hybrid Fighters may follow too).
+- **Order:** the command is decided **first in the round**, before the other enemies plan. Followers then decide their own actions around the focus target. Planning order therefore puts the commanding Hybrid first (this also changes who joins whose gang-up: the others can join the Hybrid's melee).
+- **Resolution:** the command only affects planning. If the commander dies or is pushed away during the round, **this round's plans stay valid**.
+- **Heat:** the target choice takes heat into account, so it often matches what the Sniper wants. If they differ, **the command wins**. Without a command, enemies act as before (the target choice still considers heat).
+- **Obedience:** under a command, every follower treats the target like a hot player (the `hotP`/`hw` weighting the heat system already uses), whatever its type.
+- **Showing it:** the target gets a `🎯` mark and the commander a `📢` badge, because enemy plans are revealed first and the player must be able to answer.
+- **Only one command is active at a time**, even with several Hybrid Fighters (how the commander is chosen: see the open decisions below).
+- **Removed:** "hurt, so it backs off". The Sniper keeps its own retreat rule.
+
+**Target choice (decided direction):** a weighted sum of **HP (wounded), heat, isolation and reachability**, then a **weighted random pick** (not always the top one), a **penalty on the previous command's target** (rotation), and the command is **scored like a normal plan**, so with no good target the Hybrid may simply not command. Details and the rejected options: §9, question 5. The weights are still to be tuned in play.
+
+**Command duration and cooldown (decided)**
+
+- A command lasts **2 rounds**: the round in which it is issued, plus the next round.
+- The **1 AP is paid only in the round it is issued**. In the second round the command mode simply continues, with no AP cost.
+- The same chosen followers (up to 2) and the same target carry over to the second round.
+- When the command ends, there is a **1-round cooldown** in which nobody can command. Round pattern: issued in round N, active in N and N+1, cooldown in N+2, a new command is possible from N+3 (never in round 1 of a stage).
+- It **ends early** if the commander or the target dies. If a follower dies, it is **not replaced** (the command simply has fewer followers).
+
+**Several Hybrid Fighters (decided)**
+
+- Only one command is active at a time.
+- The commander is chosen **at random with equal chance among the living Hybrids**, but if another Hybrid is alive, a Hybrid that **already commanded before is excluded**.
+- The **cooldown is shared** by all Hybrids.
+- A Hybrid that is not the commander acts as a normal enemy, and it **may be picked as a follower** (a target of the command's follower selection).
+- "Already commanded before" means the **most recent commander only** (with 3 Hybrids it alternates with random mixing). A full cycle where nobody repeats until all have commanded was considered and not chosen.
+
+**Recorded decision element (undecided, to look at later):** a **simulation-based target choice**: for each candidate target (at most 3), estimate the damage the followers would deal to it with the AI's existing look-ahead and pick the best. It is the most accurate way to pick a target, but costs more to build and run. To be judged after seeing the weighted-sum version in play.
 
 ---
 
@@ -374,10 +450,11 @@ Open questions:
 
 - Single file `index.html`, vanilla HTML/CSS/JS, no build step. `snake.html` is the earlier prototype.
 - `simulateStep(state, plans, i, clashFn)` resolves one step and is shared by the AI look-ahead and the real battle. `simulate` loops it. The battle plays steps one at a time so a clash can be decided by the player's clicks: it first runs a preview of the step (moves, clash detection), plays the move animation, runs the clash minigame if needed, then runs the real step with the outcome.
-- Constants and defaults: `VERSIONS` table (AP, player HP, `DMG` melee and `RDMG` ranged damage per board size), `ENEMY_HP` (10 / 8 / 6 per type) with `maxHpOf(k)`, `ENCOUNTERS` / `enemyStyles(N)` (who fights on each map), `UNITS[k].clash` (prompt range), `CLASH_MAX_FAILS`, `CAP` (units per square), `CLASH_SHARE_PCT` (losers landing together), and for the AI `STYLE_AI` (self-HP weight and guard-charge value per style), `GUARD_VARIANTS`, `GANG_BONUS`, `heatTarget` / `heatWeight`.
+- Constants and defaults: `VERSIONS` table (AP, player HP, `DMG` melee and `RDMG` ranged damage per board size), `ENEMY_HP` (10 / 8 / 6 per type) with `maxHpOf(k)`, `ENCOUNTERS` / `enemyStyles(N)` (who fights on each map), `UNITS[k].clash` (prompt range), `CLASH_MAX_FAILS`, `CAP` (units per square), `CLASH_SHARE_PCT` (losers landing together), and for the AI `STYLE_AI` (self-HP weight and guard-charge value per style), `GUARD_VARIANTS`, `GANG_BONUS`, `heatTarget` / `heatWeight`, and for the Hybrid's command `CMD_*` / `FIN_*` with the state `CMD`, `cmdCool`, `lastCmdr`, `lastTarget` (`prepareCommand`, `pickTarget`, `targetScore`).
 - Distances: `dist` (Chebyshev: ranged, adjacency, knock-back), `mdist` (Manhattan: movement cost and range), `track` / `mtrack` (the squares passed through by a shot / a move).
 - Flow: `N`, `AP` and the damage values are set per stage by `setStage(n)` (stage n uses an (n+2)×(n+2) board); `startStage(n)` builds the board and starts a match; `banner()` shows the stage/round banners; `showResult(won)` shows the end-of-match screen; `showMenu()` returns to the main menu.
 - Plan display: `drawPlans()` redraws the ghosts, badge columns, icon positions, cap warnings and the SVG firing arcs from the current plans; `render()` rebuilds the squares and calls it. Focus state is `hoverU`, `picked`, `hoverCell`, `hoverLine` and `showAll`. `S[k]` carries `hp`, `pos`, `g` (guard up), `bonus` (guard-charge AP this round), `earn` (charge earned this round) and `heat` (§4.5).
+- **Debug panel (development only, remove before release):** the floating `🐞 AI 로그` button opens a collapsible overlay with one entry per round: the command decision (who may command, followers, target score table with its parts and pick probabilities, plan scores with and without the command), every enemy's attitude, focus target, plan score and plan, and after the battle the HP changes. Buttons move it to another corner (↔ ↕), copy it as text, or clear it. It lives in one block marked `DEBUG` plus the calls `window.dbgRound?.` and `window.dbgResult?.`; AI code only exports `AI_DBG` and `cmdWhy` for it.
 - Hosting: GitHub Pages from `main`, root. Repository: `jkj1362/joseon-duel`.
 
 ---
@@ -388,6 +465,20 @@ Open questions:
 2. **Clash fairness.** Each player character now clashes separately with an equal share of the enemies. Open: should allies standing in the same square give any extra help (fewer prompts, a higher miss limit) beyond splitting the enemies?
 3. **Ranged versus melee balance.** Ranged can't hit your own square, which makes melee the counter to a sniper in your face; does that hold at 3–4 AP and on larger boards? Ranged costs `1 + distance`, so a 3-AP unit shoots once per round at range 2 or less; the heat system is the answer to standing still and shooting.
 4. **Difficulty curve** across party sizes and board tiers.
+5. **Choosing the focus target when nobody is hurt (Hybrid Finisher / Joint Command).** All player characters can be at full HP, so "lowest HP" alone is not enough; the Hybrid should still be able to command from round 1. Ideas so far (none chosen yet):
+
+| Idea | Target rule | Pros | Cons |
+|---|---|---|---|
+| Wounded | lowest HP | clear, easy to read | useless when all are at full HP |
+| Heat | highest heat (§4.5) | consistent with the Sniper, punishes camping | often the same character every round |
+| Isolation | farthest from its allies | punishes splitting up | can be unfair when the map is small |
+| Few escapes | fewest free squares within its move range (corners, edges, crowded) | a real "cornered" meaning | **Rejected:** blocking squares does not limit movement in this game, so cornering means nothing. May be revisited if enemy positions ever restrict where you can move. |
+| Reachability | how many enemies can hit it this round (sum of reach) | makes the command actually pay off | favours the character nearest to the enemies |
+| Guard charge | holds pending bonus AP (`bonus`) | denies the reward for a good guard | rarely applies |
+| Threat | dealt the most damage last round | feels like revenge | needs bookkeeping; punishes success |
+| Rotation | not the target of the last command | avoids a permanent victim | randomises, less "strategic" |
+
+**Decided:** a weighted sum of **wounded (HP) + heat + isolation + reachability** (weights to be tuned), a **weighted random pick** instead of always the top one, a **penalty on the previous command's target** (rotation), and a command scored like a normal plan, so a Hybrid with no good target may simply not command. Not adopted: few escapes (above). Undecided: the simulation-based choice (§7, to be judged later).
 
 ---
 
@@ -414,3 +505,8 @@ Open questions:
 | Per-map cap on ranged distance | **Rejected** — every action must work identically on every map. |
 | Heat (aggro) against standing still and shooting | **Adopted** (§4.5); decays by the AP spent moving instead of resetting, to avoid abuse. |
 | Chaser closing-in rule (−0.8 for not moving first) | **Added** after Chasers were seen standing in guard instead of chasing. |
+| Hybrid Fighter's "hurt, so it backs off" rule | Found to have been added with the Hybrid itself, never discussed with the user. **Removal decided** and replaced by Finisher + Joint Command (§7). |
+| Hybrid identity candidates: Finisher, Joint Command, guard counter, "angrier when hurt" | **Finisher + Joint Command chosen.** Guard counter dropped (enemy guards rarely matter: the player sees every plan and a block gives bonus AP). "Angrier when hurt" dropped (too close to the Chaser, and easy to exploit). |
+| Hybrid command: cost, start, target rule | **Decided:** cost 1 AP; never in round 1, from round 2; target by HP + heat + isolation + reachability with weighted random pick, rotation penalty and the freedom not to command. "Few escapes" **rejected** (blocking does not limit movement here). Simulation-based target choice recorded as a later option. |
+| Command duration; several Hybrid Fighters | **Decided** (§7): 2 rounds (1 AP paid only when issued) + shared 1-round cooldown; one command at a time; commander chosen at random among living Hybrids, excluding one that already commanded while another is alive. Early end on commander/target death (followers not replaced) and "already commanded" = the most recent commander only are confirmed. |
+| Hybrid Finisher + Joint Command | **Implemented** (§4.3, §7). First tests: the command is issued in about 80% of the allowed rounds, Sniper followers engage the target much more, Chaser followers only slightly (weights `CMD_PULL`, `CMD_W` to tune in play). "Hurt, so it backs off" removed. |

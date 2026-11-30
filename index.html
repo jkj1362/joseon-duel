@@ -86,6 +86,7 @@
   #plans { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:3; overflow:visible; }
   #showall.on { border-color:var(--ok); color:var(--ok); }
   .tok.sel .ic { outline:3px solid var(--c); outline-offset:2px; border-radius:50%; }
+  .ic .cmk { position:absolute; left:-24%; top:-14%; font-size:.5em; font-style:normal; filter:drop-shadow(0 0 2px #000); }
   .ic .shield { position:absolute; right:-22%; bottom:-8%; font-size:.55em; font-style:normal; }
   /* Attack animations scale with the board (--u = cell size / 110px). */
   .fx-swing { position:absolute; width:0; height:0; }
@@ -239,7 +240,7 @@ const QN = [3,4,5].includes(+Q.get('n')) ? +Q.get('n') : 0;     // ?n=3|4|5 jump
 const num = (key, d) => +Q.get(key) > 0 ? Math.floor(+Q.get(key)) : d;
 let N = 3, CFG = VERSIONS[3], AP = 3, HP_P = 8, DMG = 3, RDMG = 2;   // set per stage by setStage()
 let stage = 1;
-const ICON = { move:'👣', melee:'⚔️', ranged:'🏹', guard:'🛡️' };
+const ICON = { move:'👣', melee:'⚔️', ranged:'🏹', guard:'🛡️', cmd:'📢' };
 const CLASH_MAX_FAILS = 2;   // this many wrong clicks in one clash = you lose it
 // Units are rebuilt every game: players p1..p3, enemies e1..e5. Enemy `clash` = how many click prompts a clash against it has (min..max);
 // bosses / special enemies can use bigger ranges, e.g. {min:6, max:10}.
@@ -297,7 +298,7 @@ const mkRanged = (from, at) => mk('ranged', { at, cost:1 + dist(from, at), from 
 const tgtTag = a => a.tgt ? ` [${UNITS[a.tgt].name}]` : '';
 const describe = a => a.t==='move' ? `이동 → ${cname(a.to)}${a.cost>1 ? ` (${a.cost} AP)` : ''}`
   : a.t==='melee' ? '근접 (같은 칸)' + (a.clash ? ' ⚡충돌' : tgtTag(a))
-  : a.t==='ranged' ? `원거리 → ${cname(a.at)} (${a.cost} AP)` + tgtTag(a) : '방어';
+  : a.t==='ranged' ? `원거리 → ${cname(a.at)} (${a.cost} AP)` + tgtTag(a) : a.t==='cmd' ? '협공 지휘' : '방어';
 const alive = (s,k) => s[k].hp > 0;
 const livePlayers = s => PLAYERS.filter(p => alive(s,p));
 const nearestPlayer = (s, pos) => { let best = null, bd = 99; for (const p of livePlayers(s)){ const d = dist(pos, s[p].pos); if (d < bd){ bd = d; best = p; } } return best; };
@@ -323,6 +324,7 @@ function simulateStep(s, plans, i, clashFn = randClash, pre = null, seed = null)
   for (const k of ALL) if (alive(s,k) && plans[k]?.[i]) fire[k] = plans[k][i];
   if (!Object.keys(fire).length) return null;
   for (const k in fire) if (fire[k].t==='guard'){ s[k].g = true; log.push(`${UNITS[k].name}: 방어 자세.`); }
+  for (const k in fire) if (fire[k].t==='cmd') log.push(`${UNITS[k].name}: 📢 협공 지휘!`);      // the command itself has no effect on the board: it shaped the other enemies' plans
   // Moves happen together, but a square holds at most CAP units: movers arrive in a random order and the late ones are blocked.
   const movers = shuffle(ALL.filter(k => fire[k]?.t==='move'));
   if (movers.length){
@@ -467,7 +469,7 @@ function randomPlan(start){
   while (ap > 0){
     const pool = ['move','melee','guard','ranged'].slice(0, PSHOOT ? 4 : 3), t = pool[rnd(pool.length)];
     if (t==='move'){
-      const mv = pickMove(pos, ap, () => true); plan.push(mv); pos = mv.to; ap -= mv.cost;
+      const mv = (pickMove(pos, ap, () => true) || mk('guard')); plan.push(mv); if (mv.t==='move') pos = mv.to; ap -= mv.cost;
     } else if (t==='ranged'){
       let at; do { at = rnd(N*N); } while (at===pos);
       const a = mkRanged(pos, at); if (a.cost>ap) continue;
@@ -483,7 +485,7 @@ function chasePlan(start, target){
     const d = dist(pos, target), md = mdist(pos, target);
     if (d === 0){ plan.push(mk(Math.random()<0.7 ? 'melee' : 'guard')); ap--; continue; }
     if (PSHOOT && d+1 <= ap && Math.random() < 0.5){ const a = mkRanged(pos, target); plan.push(a); ap -= a.cost; continue; }
-    const mv = pickMove(pos, ap, c => mdist(c,target) < md, c => -mdist(c,target)); plan.push(mv); pos = mv.to; ap -= mv.cost;
+    const mv = (pickMove(pos, ap, c => mdist(c,target) < md, c => -mdist(c,target)) || mk('guard')); plan.push(mv); if (mv.t==='move') pos = mv.to; ap -= mv.cost;
   }
   return plan;
 }
@@ -494,7 +496,7 @@ function smartPlan(start, targetAt){
     const t = targetAt(plan.length), d = dist(pos, t);
     if (d === 0){ plan.push(mk(Math.random()<0.8 ? 'melee' : 'guard')); ap--; }
     else if (d+1 <= ap && Math.random() < 0.7){ const a = mkRanged(pos, t); plan.push(a); ap -= a.cost; }
-    else { const mv = pickMove(pos, ap, c => mdist(c,t) < mdist(pos,t), c => -mdist(c,t)); plan.push(mv); pos = mv.to; ap -= mv.cost; }
+    else { const mv = (pickMove(pos, ap, c => mdist(c,t) < mdist(pos,t), c => -mdist(c,t)) || mk('guard')); plan.push(mv); if (mv.t==='move') pos = mv.to; ap -= mv.cost; }
   }
   return plan;
 }
@@ -536,8 +538,8 @@ function kitePlan(start, target){
   while (ap > 0){
     const d = dist(pos, target);
     if (d <= 1 && Math.random() < 0.7){
-      const mv = pickMove(pos, Math.max(1, ap-2), () => true, c => mdist(c,target));   // back away, leaving AP to shoot afterwards
-      plan.push(mv); pos = mv.to; ap -= mv.cost;
+      const mv = (pickMove(pos, Math.max(1, ap-2), () => true, c => mdist(c,target)) || mk('guard'));   // back away, leaving AP to shoot afterwards
+      plan.push(mv); if (mv.t==='move') pos = mv.to; ap -= mv.cost;
     } else if (d>0 && d+1 <= ap){ const a = mkRanged(pos, target); plan.push(a); ap -= a.cost; }
     else { plan.push(mk('guard')); ap--; }
   }
@@ -549,7 +551,7 @@ function approachPlan(start, target){
   while (ap > 0){
     const d = dist(pos, target);
     if (d > PAP-1){                                   // out of reach: step toward the target
-      const mv = pickMove(pos, ap, c => dist(c,target) < d && dist(c,target) >= Math.min(2, d-1), c => -dist(c,target)); plan.push(mv); pos = mv.to; ap -= mv.cost;
+      const mv = (pickMove(pos, ap, c => dist(c,target) < d && dist(c,target) >= Math.min(2, d-1), c => -dist(c,target)) || mk('guard')); plan.push(mv); if (mv.t==='move') pos = mv.to; ap -= mv.cost;
     } else if (d>0 && d+1 <= ap){ const a = mkRanged(pos, target); plan.push(a); ap -= a.cost; }
     else { plan.push(mk(d===0 ? 'melee' : 'guard')); ap--; }
   }
@@ -572,10 +574,50 @@ const GUARD_VARIANTS = 60;
 const heatTarget = h => h >= 3 ? 0.9 : h >= 2 ? 0.6 : 0, heatWeight = h => h >= 3 ? 2.5 : h >= 2 ? 0.8 : 0;
 const GANG_BONUS = 0.4;   // score per extra enemy meleeing the same square on the same step (outnumbering a player is a nice-to-have, never a must)
 const STYLE_AI = { brawler:{ hp:0.4, earn:0.5 }, hybrid:{ hp:0.65, earn:0.6 }, sniper:{ hp:0.9, earn:0.9 } };   // self-HP weight, value of a guard charge
+/* Hybrid Fighter: Finisher + Joint Command.
+   Finisher: a Hybrid weighs one "weak target" more heavily than the other players (a weight, never a fixed order).
+   Joint Command: from round 2 a Hybrid may spend 1 AP to command up to 2 other enemies (random) to focus one player for 2 rounds (the round it is issued
+   and the next); then a 1-round cooldown shared by all Hybrids. The command only shapes plans (no range limit); it never changes the board. */
+const CMD_FOLLOWERS = 2, CMD_ROUNDS = 2, CMD_W = 2.5, FIN_W = [0.5, 1.0], FIN_AIM = [0.4, 0.65];   // CMD_W: extra weight on hurting the target (like heat 3+); FIN_*: [melee-minded, shooter-minded]
+const CMD_PULL = 1.8;                                                // under a command a Chaser's pull towards the target is this many times stronger
+const CMD_BASE = 0.35, CMD_Q = 0.5;                                  // value of issuing a command: CMD_BASE per follower + CMD_Q at best target quality
+let CMD = null, cmdCool = 0, lastCmdr = null, lastTarget = null, AI_TOP = 0, AI_DBG = null, cmdWhy = '';   // AI_DBG / cmdWhy: what the last plan / command decision looked like (read by the debug panel)   // CMD = { cmdr, target, followers, issued }; cmdCool = round in which nobody may command
+const cmdReset = () => { CMD = null; cmdCool = 0; lastCmdr = null; lastTarget = null; };
+// How attractive a player is as a focus target: wounded, hot (camping), isolated from its allies, and reachable by the given enemies this round.
+function targetParts(state, p, flw, rot){
+  const miss = 1 - state[p].hp / HP_P, heat = state[p].heat || 0;
+  const allies = livePlayers(state).filter(a => a !== p);
+  const iso = allies.length ? Math.min(3, Math.min(...allies.map(a => dist(state[p].pos, state[a].pos)))) / 3 : 0;
+  const can = f => { const ap = apOf(f, state) - 1; return mdist(state[f].pos, state[p].pos) <= ap || (UNITS[f].style !== 'brawler' && dist(state[f].pos, state[p].pos) <= ap); };
+  const reach = flw.length ? flw.filter(can).length / flw.length : 0;
+  return { wound:3*miss, heat:0.7*Math.min(heat, 3), iso, reach:1.5*reach, rot:rot && p === lastTarget ? -1 : 0 };
+}
+const targetScore = (state, p, flw, rot) => { const t = targetParts(state, p, flw, rot); return t.wound + t.heat + t.iso + t.reach + t.rot; };
+// Weighted random pick of a player (softmax over targetScore) so the same character is not always the victim.
+function pickTarget(state, flw, rot){
+  const live = livePlayers(state); if (!live.length) return { p:null, score:0, rows:[] };
+  const parts = live.map(p => targetParts(state, p, flw, rot)), sc = parts.map(t => t.wound + t.heat + t.iso + t.reach + t.rot), w = sc.map(x => Math.exp(x / 0.8)), sum = w.reduce((a, b) => a + b, 0);
+  let r = Math.random() * sum, i = 0;
+  while (i < live.length - 1 && (r -= w[i]) > 0) i++;
+  return { p:live[i], score:sc[i], rows:live.map((p, j) => ({ p, ...parts[j], score:sc[j], prob:w[j] / sum })) };
+}
+// Who may command this round and with whom? null when it is not allowed (round 1, active command, cooldown, no Hybrid, nobody to follow).
+function prepareCommand(state){
+  cmdWhy = CMD ? '지휘가 이미 진행 중' : round < 2 ? '1라운드는 지휘 불가' : cmdCool === round ? '쿨다운 라운드' : !livePlayers(state).length ? '생존한 아군 없음' : '';
+  if (cmdWhy) return null;
+  let hy = ENEMIES.filter(e => alive(state, e) && UNITS[e].style === 'hybrid'); if (!hy.length){ cmdWhy = '살아 있는 하이브리드 없음'; return null; }
+  if (hy.length > 1) hy = hy.filter(e => e !== lastCmdr);                  // another Hybrid is alive: whoever commanded last sits out
+  const cmdr = hy[rnd(hy.length)];
+  const pool = ENEMIES.filter(e => e !== cmdr && alive(state, e)).sort(() => Math.random() - 0.5);
+  const followers = pool.slice(0, CMD_FOLLOWERS); if (!followers.length){ cmdWhy = '따를 적이 없음'; return null; }
+  const t = pickTarget(state, followers, true);
+  return { cmdr, target:t.p, followers, issued:round, q:Math.min(1, Math.max(0, t.score) / 3), rows:t.rows };
+}
 // Plans for enemy k, shaped by its tactic style; `chosen` holds plans other enemies already committed to.
 // Each candidate plan is scored by simulating it against many guessed plans for every player character.
-function aiPlan(state, k, chosen){ PAP = apOf(k, state); PSHOOT = UNITS[k].style !== 'brawler'; try { return aiPlanCore(state, k, chosen); } finally { PAP = AP; PSHOOT = true; } }
-function aiPlanCore(state, k, chosen){
+// opt.cut = AP given up (the commander's 1 AP): the plans then start with the 📢 command action.
+function aiPlan(state, k, chosen, opt = {}){ PAP = apOf(k, state) - (opt.cut || 0); PSHOOT = UNITS[k].style !== 'brawler'; try { return aiPlanCore(state, k, chosen, opt); } finally { PAP = AP; PSHOOT = true; } }
+function aiPlanCore(state, k, chosen, opt = {}){
   const gen = (u, fn) => { const old = [PAP, PSHOOT]; PAP = apOf(u, state); PSHOOT = true; try { return fn(); } finally { [PAP, PSHOOT] = old; } };   // plan for u with u's own AP
   const style = UNITS[k].style, myPos = state[k].pos;
   const live = livePlayers(state);
@@ -592,9 +634,17 @@ function aiPlanCore(state, k, chosen){
   const np = nearestPlayer(state, myPos);
   const near = dist(myPos, state[np].pos) <= 1;                        // a player is up in our face
   const hot = style==='sniper' || (style==='hybrid' && Math.random() < [0.1, 0.4, 0.7][Math.min(2, dist(myPos, state[np].pos))]);   // shooter-minded this round? a Hybrid flips a weighted coin: with a player on its own square it mostly fights in melee, further away it leans towards shooting
-  const hotP = hot ? live.reduce((a, b) => (state[b].heat||0) > (state[a].heat||0) ? b : a) : null;
-  const aimAt = () => state[hotP && Math.random() < heatTarget(state[hotP].heat||0) ? hotP : Math.random() < 0.7 ? np : live[rnd(live.length)]].pos;   // who this candidate is aimed at
-  const cands = [];
+  // Who is this enemy's focus player, how often does a candidate aim at it, and how much does hurting it count?
+  //  - obeying a command (follower, or the commander itself): the commanded target, strongly (like heat 3+), whatever the type
+  //  - Hybrid without a command: the Finisher's weak target (stronger when it is in shooter mode)
+  //  - Sniper: the hottest player (heat); Chaser: none (distance decides)
+  const follow = !!CMD && alive(state, CMD.target) && (k === CMD.cmdr || CMD.followers.includes(k));
+  let hotP = null, aimP = 0, wFocus = () => 0;
+  if (follow){ hotP = CMD.target; aimP = 0.9; wFocus = p => p === hotP ? CMD_W : 0; }
+  else if (style==='hybrid'){ const m = hot ? 1 : 0; hotP = pickTarget(state, [k], false).p; aimP = FIN_AIM[m]; wFocus = p => p === hotP ? FIN_W[m] : 0; }
+  else if (style==='sniper'){ hotP = live.reduce((a, b) => (state[b].heat||0) > (state[a].heat||0) ? b : a); aimP = heatTarget(state[hotP].heat||0); wFocus = p => heatWeight(state[p].heat||0); }
+  const aimAt = () => state[hotP && Math.random() < aimP ? hotP : Math.random() < 0.7 ? np : live[rnd(live.length)]].pos;   // who this candidate is aimed at
+  let cands = [];
   for (let i=0; i<NC; i++){
     const tp = aimAt();
     if (style==='brawler'){ const m = i%4; cands.push(m ? chasePlan(myPos, tp) : randomPlan(myPos)); }          // chase the chosen target (no ranged)
@@ -628,7 +678,8 @@ function aiPlanCore(state, k, chosen){
     c[idx[rnd(idx.length)]] = mk('guard'); cands.push(c);
   }
 
-  const hw = p => 1 + (hot ? heatWeight(state[p].heat || 0) : 0);                // hurting a hot player counts more
+  if (opt.cut) cands = cands.map(c => [mk('cmd'), ...c]);                    // the commander's first action (AP 1): the command
+  const hw = p => 1 + wFocus(p);                                              // hurting the focus player counts more
   const P0 = PLAYERS.length, scored = [], STY = STYLE_AI[style];
   for (const cand of cands){
     const epos = j => { let p = myPos; for (let q=0; q<=j && q<cand.length; q++) if (cand[q].t==='move') p = cand[q].to; return p; };
@@ -637,12 +688,12 @@ function aiPlanCore(state, k, chosen){
     let tot = 0, lethal = 0;
     for (const r of mine){
       const f = simulate(state, { ...chosen, ...r, [k]:cand }).state;
-      const L = livePlayers(f), d = L.length ? Math.min(...L.map(p => dist(f[k].pos, f[p].pos))) : 0;
+      const L = livePlayers(f), d = follow && f[hotP].hp > 0 ? dist(f[k].pos, f[hotP].pos) : L.length ? Math.min(...L.map(p => dist(f[k].pos, f[p].pos))) : 0;   // under a command the distance that counts is the one to the commanded target
       const dead = live.filter(p => f[p].hp <= 0).length;
       if (f[k].earn && alive(f,k)) lethal += STY.earn;                  // a guard that really blocks is an investment (+1 AP next round)
       lethal += L.length===0 ? 8 : 3*dead;                              // a chance to finish players off beats any style
       tot += STY.hp*f[k].hp - 1.5*PLAYERS.reduce((a,p) => a + hw(p)*f[p].hp, 0)/PLAYERS.reduce((a,p) => a + hw(p), 0);   // sniper protects itself more
-      tot += style==='brawler' ? -0.5*d + (d===0 ? 0.6 : 0)              // brawler wants your square
+      tot += style==='brawler' ? -0.5*d*(follow ? CMD_PULL : 1) + (d===0 ? 0.6 : 0)              // brawler wants your square
            : style==='hybrid'  ? -0.2*d + (d===0 ? 0.3 : 0)              // hybrid likes being close but doesn't insist
                                : 0.6*Math.min(d,2) - (d===0 ? 0.8 : 0) - (d > apOf(k,state)-1 ? 1.5 : 0);   // sniper wants range, hates your square (can't shoot you there), and never wants to end out of shooting reach
     }
@@ -660,11 +711,10 @@ function aiPlanCore(state, k, chosen){
     }
     if (style==='brawler'){
       sc += 0.35*Math.min(count('melee'),1) + 0.08*Math.max(0,count('melee')-1) - 0.25*cand.filter(a => a.t==='ranged' && a.cost>=3).length;
-      if (dist(myPos, state[np].pos) > 0 && (!cand.length || cand[0].t !== 'move')) sc -= 0.8;   // a chaser not yet on a player's square closes in first instead of standing still (a sure kill still outweighs this)
+      if (dist(myPos, state[follow ? hotP : np].pos) > 0 && (!cand.length || cand[0].t !== 'move')) sc -= 0.8;   // a chaser not yet on a player's square closes in first instead of standing still (a sure kill still outweighs this)
     }
     else if (style==='hybrid'){
       sc += 0.35*Math.min(count('melee'),1) + 0.08*Math.max(0,count('melee')-1) + 0.12*Math.min(count('ranged'),2);   // prefers melee, shoots when it makes room
-      if (near && state[k].hp <= maxHpOf(k)/2 && dist(projPos(cand, myPos), state[np].pos) > dist(myPos, state[np].pos)) sc += 0.8;   // hurt and cornered: make distance
     } else {
       // sniper: ranged first; with a player in its face the first priority is to move away, then it chooses between guard and melee
       sc += 0.35*count('ranged') - (near ? 0.2 : 0.3)*count('melee') + (near ? 0.2*count('guard') : 0);
@@ -674,8 +724,9 @@ function aiPlanCore(state, k, chosen){
     scored.push({ cand, sc });
   }
   // Pick among near-best plans so the enemies don't always do the same thing.
-  const top = Math.max(...scored.map(x => x.sc));
+  const top = Math.max(...scored.map(x => x.sc)); AI_TOP = top;
   const good = scored.filter(x => x.sc >= top - 0.35);
+  AI_DBG = { k, style, hot, follow, hotP, aimP, top, good:good.length, total:scored.length, np, cut:opt.cut || 0 };
   return good[rnd(good.length)].cand;
 }
 
@@ -731,7 +782,7 @@ function drawPlans(){
     let pos = S[k].pos; const stops = [{ sq:pos, n:null, acts:[], shots:0 }];     // stops[0] = where the unit stands now; each move adds a stop
     plan.forEach((a, j) => {
       if (a.t==='move'){ pos = a.to; stops.push({ sq:pos, n:j+1, acts:[], shots:0 }); }
-      else if (a.t==='melee' || a.t==='guard') stops[stops.length-1].acts.push({ t:a.t, n:j+1 });
+      else if (a.t==='melee' || a.t==='guard' || a.t==='cmd') stops[stops.length-1].acts.push({ t:a.t, n:j+1 });
       else if (a.t==='ranged'){ stops[stops.length-1].shots++; stops[stops.length-1].acts.push({ t:'ranged', n:j+1 }); lines.push({ k, from:pos, to:a.at, n:j+1, j, tgt:a.tgt, moved:stops.length-1 }); targets.add(a.at); }
     });
     startActs[k] = stops[0].acts;
@@ -865,6 +916,8 @@ function paintTrack(i){
   setTrack((mode==='move' ? mtrack : track)(projPos(myPlans[sel], S[sel].pos), i));
 }
 
+// Command marks on the board: 🎯 on the commanded target, 📢 on the commander and the enemies that follow it
+const cmk = k => !CMD || !alive(S,k) ? '' : k===CMD.target ? '<i class="cmk">🎯</i>' : (k===CMD.cmdr || CMD.followers.includes(k)) ? '<i class="cmk">📢</i>' : '';
 function render(flash=[], trail=[]){
   const planning = phase==='plan';
   if (planning && sel && !alive(S, sel)){ const old = sel; sel = PLAYERS.find(p => alive(S,p)); if (picked===old) picked = sel; }
@@ -874,7 +927,7 @@ function render(flash=[], trail=[]){
     el.className = 'cell' + (can ? ' can' : '') + (flash.includes(i) ? ' flash' : '');
     const here = ALL.filter(k => alive(S,k) && S[k].pos===i);
     el.innerHTML = `<span class="name">${cname(i)}</span>`
-      + `<div class="stack"><div class="sc sa">${here.filter(isPlayer).map(k => `<span class="tok${planning && k===picked ? ' sel' : ''}" data-u="${k}" style="--c:${COL[k]}"><b class="ic">${UNITS[k].tok}${S[k].g?'<i class="shield">🛡️</i>':''}</b></span>`).join('')}</div><div class="sc se">${here.filter(isEnemy).map(k => `<span class="tok${planning && k===picked ? ' sel' : ''}" data-u="${k}" style="--c:${COL[k]}"><b class="ic">${UNITS[k].tok}${S[k].g?'<i class="shield">🛡️</i>':''}</b></span>`).join('')}</div></div>`
+      + `<div class="stack"><div class="sc sa">${here.filter(isPlayer).map(k => `<span class="tok${planning && k===picked ? ' sel' : ''}" data-u="${k}" style="--c:${COL[k]}"><b class="ic">${UNITS[k].tok}${S[k].g?'<i class="shield">🛡️</i>':''}${cmk(k)}</b></span>`).join('')}</div><div class="sc se">${here.filter(isEnemy).map(k => `<span class="tok${planning && k===picked ? ' sel' : ''}" data-u="${k}" style="--c:${COL[k]}"><b class="ic">${UNITS[k].tok}${S[k].g?'<i class="shield">🛡️</i>':''}${cmk(k)}</b></span>`).join('')}</div></div>`
       + (can && (mode==='ranged' || mode==='move') ? `<span class="cost">${can} AP</span>` : '')
       + (planning && mode==='move' && !can && !pending && sel && i!==ppos && mdist(ppos, i) <= left(myPlans[sel], sel) && squareFull(i) ? '<span class="cost" style="color:#ff5c6c">가득</span>' : '');
   });
@@ -886,7 +939,8 @@ function render(flash=[], trail=[]){
   for (const k of ALL){
     const maxHp = maxHpOf(k), plan = (isPlayer(k) ? myPlans : foePlans)[k];
     $('hp_'+k).style.width = S[k].hp/maxHp*100 + '%';
-    $('m_'+k).textContent = alive(S,k) ? `HP ${S[k].hp}/${maxHp}${S[k].g?' · 🛡':''}${isPlayer(k) && S[k].heat ? ` · 🎯견제 ${S[k].heat}` : ''}` : '쓰러짐';
+    const cmdTag = !CMD || !alive(S,k) ? '' : k===CMD.cmdr ? ' · 📢지휘' : CMD.followers.includes(k) ? ' · 📢따름' : k===CMD.target ? ' · 🎯표적' : '';
+    $('m_'+k).textContent = alive(S,k) ? `HP ${S[k].hp}/${maxHp}${S[k].g?' · 🛡':''}${isPlayer(k) && S[k].heat ? ` · 🎯견제 ${S[k].heat}` : ''}${cmdTag}` : '쓰러짐';
     $('ap_'+k).innerHTML = alive(S,k) ? `AP ${pips(plan ? left(plan, k) : apOf(k), k)}${S[k].earn ? ' <span class="bpip pop" title="다음 라운드 AP +1">+●</span>' : ''}` : '';          // AP left to plan (enemies show what their plan spends)
     $('side_'+k).classList.toggle('dead', !alive(S,k));
     $('side_'+k).classList.toggle('on', planning && k===picked);
@@ -1157,6 +1211,7 @@ async function battle(){
   }
   await sleep(850);
   for (const k of ALL) S[k].g = false;
+  window.dbgResult?.();
   const won = teamDown(S, ENEMIES), lost = teamDown(S, PLAYERS);
   if (won || lost){
     phase = 'over'; render();
@@ -1175,7 +1230,31 @@ async function newRound(){
   say('적이 계획 중…'); render();
   await banner(round === 1 ? `${stage}단계` : `라운드 ${round}`, round === 1 ? `${N}×${N} · 라운드 1` : `${stage}단계 · ${N}×${N}`);
   await sleep(30);                                // let the screen update before the AI thinks
-  for (const k of ENEMIES) if (alive(S,k)) foePlans[k] = aiPlan(S, k, foePlans);
+  // Joint Command (Hybrid Fighter): first end an expired / broken command, then let a Hybrid decide whether to issue a new one. The commander plans first.
+  const D = { round, ended:'', cm:null, tops:null, issued:false, per:{}, start:{} };   // debug record of this round's AI decisions (see the debug panel)
+  if (CMD && (round - CMD.issued >= CMD_ROUNDS || !alive(S, CMD.cmdr) || !alive(S, CMD.target))){
+    D.ended = round - CMD.issued >= CMD_ROUNDS ? '2라운드 경과' : !alive(S, CMD.cmdr) ? '지휘관 쓰러짐' : '표적 쓰러짐';
+    logLine(`📢 지휘 종료${!alive(S, CMD.cmdr) ? ` (${UNITS[CMD.cmdr].name} 쓰러짐)` : !alive(S, CMD.target) ? ` (표적 ${UNITS[CMD.target].name} 쓰러짐)` : ''}. 다음 라운드는 쿨다운.`);
+    CMD = null; cmdCool = round;
+  }
+  const first = {};                                                         // enemies already planned this round
+  const cm = prepareCommand(S);
+  if (cm){
+    const plain = aiPlan(S, cm.cmdr, foePlans), topPlain = AI_TOP; D.per[cm.cmdr + ':plain'] = AI_DBG;
+    CMD = cm;                                                               // plan the commander as if the command were issued: 1 AP less, but the whole team is on the target
+    const cmd = aiPlan(S, cm.cmdr, foePlans, { cut:1 }), topCmd = AI_TOP + CMD_BASE*cm.followers.length + CMD_Q*cm.q; D.per[cm.cmdr + ':cmd'] = AI_DBG;
+    D.cm = cm; D.tops = { plain:topPlain, cmdRaw:AI_TOP, bonus:CMD_BASE*cm.followers.length + CMD_Q*cm.q, cmd:topCmd }; D.issued = topCmd > topPlain;
+    if (topCmd > topPlain){ foePlans[cm.cmdr] = cmd; lastCmdr = cm.cmdr; lastTarget = cm.target; first[cm.cmdr] = 1; }
+    else { CMD = null; foePlans[cm.cmdr] = plain; first[cm.cmdr] = 1; }
+  }
+  for (const k of ENEMIES) if (alive(S,k) && !first[k]){ foePlans[k] = aiPlan(S, k, foePlans); D.per[k] = AI_DBG; }
+  if (first && D.cm) D.per[D.cm.cmdr] = D.issued ? D.per[D.cm.cmdr + ':cmd'] : D.per[D.cm.cmdr + ':plain'];
+  else if (!D.cm) D.why = cmdWhy;
+  for (const k of ALL) D.start[k] = alive(S,k) ? S[k].hp : 0;
+  window.dbgRound?.(D);
+  const cmdNew = !!CMD && CMD.issued === round;
+  if (CMD) logLine(`📢 ${UNITS[CMD.cmdr].name}의 협공 지휘 (${round - CMD.issued + 1}/${CMD_ROUNDS}라운드) — 표적: ${UNITS[CMD.target].name}, 따르는 적: ${names(CMD.followers.filter(e => alive(S,e)))}${cmdNew ? '' : ' (이어짐)'}`);
+  if (CMD) await banner(`📢 협공 지휘 ${round - CMD.issued + 1}/${CMD_ROUNDS}`, `표적: ${UNITS[CMD.target].name} · 지휘관: ${UNITS[CMD.cmdr].name}`, 1500);
   phase = 'plan';
   const bon = PLAYERS.filter(p => alive(S,p) && S[p].bonus);
   say(`라운드 ${round} — ` + (PLAYERS.length > 1 ? `각 캐릭터의 AP ${AP}만큼 계획하세요.` : `AP ${AP}만큼 계획하세요.`) + (bon.length ? ` ⚡ ${names(bon)}: 이번 라운드만 보너스 AP +1 — 안 쓰면 사라집니다!` : '')); render();
@@ -1190,7 +1269,7 @@ function newGame(){
   PLAYERS.forEach((p, i) => S[p] = { pos:Math.floor((i + 0.5) * N / np) * N, hp:HP_P, g:false, bonus:0, earn:false, heat:0 });
   ENEMIES.forEach((e, i) => S[e] = { pos:rightSide[i], hp:ENEMY_HP[UNITS[e].style], g:false, bonus:0, earn:false });
   setV('np', np); setV('nps', np > 1 ? 's' : ''); setV('ne', ne);
-  round = 1; $('log').innerHTML = ''; $('fight').textContent = '전투!'; $('fight').onclick = battle;
+  round = 1; cmdReset(); $('log').innerHTML = ''; $('fight').textContent = '전투!'; $('fight').onclick = battle;
   newRound();
 }
 // Tuning menu (testing aid): jump to a stage, tune numbers (Apply reloads the page with those settings)
@@ -1244,6 +1323,80 @@ function showResult(won){
   }
   show('result');
 }
+/* ---------- DEBUG: AI log panel (development aid; remove this whole block, plus the two `window.dbgRound?.` / `window.dbgResult?.` calls, before release) ---------- */
+(function(){
+  const E = { open:false, rounds:[], right:true, top:true };   // panel corner (the buttons ↔ ↕ move it so it never has to cover what you are looking at)
+  const st = document.createElement('style');
+  st.textContent = `
+    #dbgbtn { position:fixed; right:10px; bottom:10px; z-index:70; background:#10131add; color:#cfd6e6; border:1px solid #3a4256; border-radius:16px; padding:5px 12px; font-size:12px; cursor:pointer; }
+    #dbgbtn:hover { background:#232938; }
+    #dbgpanel { position:fixed; z-index:70; width:min(460px, 92vw); max-height:58vh; overflow:auto; display:none; background:rgba(10,12,18,.94); color:#cfd6e6;
+      border:1px solid #3a4256; border-radius:10px; padding:8px 10px; font:11px/1.45 ui-monospace, Consolas, monospace; }
+    #dbgpanel .bar { position:sticky; top:-8px; display:flex; gap:6px; align-items:center; background:#0a0c12; padding:4px 0 6px; margin:-8px 0 4px; }
+    #dbgpanel .bar b { flex:1; font-size:12px; } #dbgpanel button { background:#2a3040; color:#cfd6e6; border:0; border-radius:6px; padding:2px 8px; font-size:11px; cursor:pointer; }
+    #dbgpanel details { border-top:1px solid #232938; padding:4px 0; } #dbgpanel summary { cursor:pointer; font-weight:700; color:#ffd84a; }
+    #dbgpanel h4 { margin:6px 0 2px; font-size:11px; color:#8b93a7; font-weight:700; }
+    #dbgpanel table { border-collapse:collapse; width:100%; } #dbgpanel td, #dbgpanel th { padding:1px 4px; text-align:left; border-bottom:1px solid #1d212b; vertical-align:top; }
+    #dbgpanel th { color:#8b93a7; font-weight:400; } #dbgpanel .ok { color:#4ade80; } #dbgpanel .bad { color:#ff5c6c; } #dbgpanel .dim { color:#8b93a7; } #dbgpanel tr.pick td { background:#2a2614; }`;
+  document.head.appendChild(st);
+  const btn = document.createElement('button'); btn.id = 'dbgbtn'; btn.textContent = '🐞 AI 로그';
+  const panel = document.createElement('div'); panel.id = 'dbgpanel';
+  document.body.append(btn, panel);
+  const nm = k => UNITS[k].name, f2 = x => (Math.round(x * 100) / 100).toFixed(2);
+  const sq = a => a.t === 'move' ? `👣${cname(a.to)}${a.cost > 1 ? '(' + a.cost + ')' : ''}` : a.t === 'ranged' ? `🏹${cname(a.at)}` : ICON[a.t];
+  const planTxt = pl => pl && pl.length ? pl.map(sq).join(' → ') : '(없음)';
+  function draw(){
+    btn.textContent = (E.open ? '🐞 접기' : '🐞 AI 로그') + (E.rounds.length ? ` (R${E.rounds[E.rounds.length - 1].n})` : '');
+    panel.style.display = E.open ? 'block' : 'none';
+    panel.style.left = E.right ? 'auto' : '10px'; panel.style.right = E.right ? '10px' : 'auto'; panel.style.top = E.top ? '10px' : 'auto'; panel.style.bottom = E.top ? 'auto' : '46px';
+    if (!E.open) return;
+    panel.innerHTML = `<div class="bar"><b>🐞 AI 판단 로그 (개발용)</b><button id="dbglr" title="좌우 이동">↔</button><button id="dbgtb" title="상하 이동">↕</button><button id="dbgcopy">복사</button><button id="dbgclr">지우기</button><button id="dbgx">접기</button></div>`
+      + (E.rounds.length ? E.rounds.slice().reverse().map((r, i) => `<details ${i === 0 ? 'open' : ''}><summary>라운드 ${r.n} — ${r.sum}</summary>${r.html}</details>`).join('') : '<div class="dim">아직 기록이 없습니다.</div>');
+    $('dbglr').onclick = () => { E.right = !E.right; draw(); }; $('dbgtb').onclick = () => { E.top = !E.top; draw(); };
+    $('dbgx').onclick = () => { E.open = false; draw(); };
+    $('dbgclr').onclick = () => { E.rounds = []; draw(); };
+    $('dbgcopy').onclick = () => { const t = E.rounds.map(r => `[라운드 ${r.n}] ${r.sum}\n` + r.html.replace(/<\/(tr|h4|div)>/g, '\n').replace(/<\/t[dh]>/g, ' | ').replace(/<[^>]+>/g, '')).join('\n'); try { navigator.clipboard.writeText(t); } catch (e) {} };
+  }
+  btn.onclick = () => { E.open = !E.open; draw(); };
+  window.dbgRound = D => {
+    if (D.round === 1) E.rounds = [];
+    let h = '', sum;
+    h += '<h4>📢 지휘 판정</h4>';
+    if (D.ended) h += `<div class="dim">직전 지휘 종료: ${D.ended} → 이번 라운드는 쿨다운</div>`;
+    if (D.cm){
+      const c = D.cm, t = D.tops;
+      h += `<div>후보 지휘관: <b>${nm(c.cmdr)}</b> · 따르는 적(무작위): ${c.followers.map(nm).join(', ')} · 표적: <b>${nm(c.target)}</b></div>`;
+      h += `<table><tr><th>아군</th><th>부상</th><th>견제</th><th>고립</th><th>도달</th><th>순환</th><th>합</th><th>확률</th></tr>`
+        + c.rows.map(r => `<tr class="${r.p === c.target ? 'pick' : ''}"><td>${nm(r.p)}</td><td>${f2(r.wound)}</td><td>${f2(r.heat)}</td><td>${f2(r.iso)}</td><td>${f2(r.reach)}</td><td>${f2(r.rot)}</td><td>${f2(r.score)}</td><td>${Math.round(r.prob * 100)}%</td></tr>`).join('') + '</table>';
+      h += `<div>계획 점수: 평소 ${f2(t.plain)} vs 지휘 ${f2(t.cmdRaw)} + 보너스 ${f2(t.bonus)} (따르는 적 ${c.followers.length}×${CMD_BASE} + 품질 ${f2(c.q)}×${CMD_Q}) = ${f2(t.cmd)} → <b class="${D.issued ? 'ok' : 'bad'}">${D.issued ? '지휘 발동 (AP 1 사용)' : '지휘 안 함'}</b></div>`;
+      sum = D.issued ? `📢 ${nm(c.cmdr)} 지휘 → 표적 ${nm(c.target)}` : '지휘 가능했으나 안 함';
+    } else if (CMD && CMD.issued !== D.round){
+      h += `<div>지휘 진행 중 (${D.round - CMD.issued + 1}/${CMD_ROUNDS}): 지휘관 <b>${nm(CMD.cmdr)}</b> · 따르는 적 ${CMD.followers.map(nm).join(', ')} · 표적 <b>${nm(CMD.target)}</b> <span class="dim">(AP 소모 없음)</span></div>`;
+      sum = `📢 지휘 이어짐 (${nm(CMD.cmdr)} → ${nm(CMD.target)})`;
+    } else { h += `<div class="dim">지휘 없음: ${D.why || '—'}</div>`; sum = '지휘 없음'; }
+    h += '<h4>적 계획</h4><table><tr><th>적</th><th>태도 / 집중 표적</th><th>점수</th><th>계획</th></tr>';
+    for (const k of ENEMIES){
+      if (!alive(S, k)){ h += `<tr><td>${nm(k)}</td><td colspan="3" class="dim">쓰러짐</td></tr>`; continue; }
+      const d = D.per[k] || {}, role = CMD && k === CMD.cmdr ? '📢지휘관' : CMD && CMD.followers.includes(k) ? '📢따름' : '';
+      const mode = d.style === 'hybrid' ? (d.follow ? '' : d.hot ? '사격형 ' : '근접형 ') : '';
+      const foc = d.hotP ? `${nm(d.hotP)} (겨냥 ${Math.round((d.aimP || 0) * 100)}%)` : '없음(거리로 판단)';
+      h += `<tr><td>${nm(k)}<br><span class="dim">${STYLE_LABEL[d.style] || ''}</span></td><td>${role} ${mode}${d.follow ? '지휘 표적' : d.style === 'hybrid' ? '마무리꾼 표적' : d.style === 'sniper' ? '견제 표적' : ''}: ${foc}</td>`
+         + `<td>${d.top == null ? '' : f2(d.top)}<br><span class="dim">${d.good}/${d.total}</span></td><td>${planTxt(foePlans[k])}</td></tr>`;
+    }
+    h += '</table>';
+    h += `<h4>아군 상태</h4><div class="dim">${PLAYERS.map(p => `${nm(p)} HP ${S[p].hp}/${HP_P}${S[p].heat ? ' 견제 ' + S[p].heat : ''}`).join(' · ')}</div>`;
+    E.rounds.push({ n:D.round, sum, html:h, start:D.start });
+    if (E.rounds.length > 40) E.rounds.shift();
+    draw();
+  };
+  window.dbgResult = () => {
+    const r = E.rounds[E.rounds.length - 1]; if (!r) return;
+    const line = k => { const a = r.start[k] ?? 0, b = alive(S, k) ? S[k].hp : 0; return `${nm(k)} ${a}→${b}${b < a ? ` <span class="bad">(−${a - b})</span>` : ''}`; };
+    r.html += `<h4>전투 결과</h4><div>${ALL.map(line).join(' · ')}</div>`
+      + (CMD ? `<div>지휘 표적 ${nm(CMD.target)}: ${alive(S, CMD.target) ? 'HP ' + S[CMD.target].hp + ` (이번 라운드 −${(r.start[CMD.target] || 0) - S[CMD.target].hp})` : '쓰러짐'}</div>` : '');
+    draw();
+  };
+})();
 // Right-click is part of the clash minigame: no browser context menu anywhere while a battle (and its clashes) is running.
 document.addEventListener('contextmenu', e => { if (phase === 'battle' || $('clashlayer').style.display === 'block') e.preventDefault(); }, true);
 $('startgame').onclick = () => startStage(1);
