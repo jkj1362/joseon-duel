@@ -1,4 +1,4 @@
-# Joseon Duel — Design Document
+# 예측 턴제 전투 — Design Document
 
 한국어 버전: [DESIGN.ko.md](DESIGN.ko.md)
 
@@ -36,10 +36,10 @@ A small, readable, turn-based tactics duel played on a tiny grid. Each round the
 
 | Item | Value |
 |---|---|
-| Map | 3×3, 4×4 or 5×5 (squares named A1…). Pick it in the Tuning menu; the page opens on 3×3. |
-| HP | 8 for every character, player and enemy |
-| AP per round | **Per character**, and set by map size: 3×3 → 3, 4×4 → 4, 5×5 → 5 (tunable). Nothing is shared across a team. |
-| Damage per hit | 2 |
+| Stages | Three stages: 1 = 3×3 (with a tutorial planned), 2 = 4×4, 3 = 5×5 (the end). Main menu → stages; victory offers the next stage, defeat offers retry / main menu; clearing stage 3 offers restart or main menu. All text is Korean. |
+| HP | 8 for every player character. Enemies by type: Melee Chaser 10, Hybrid Fighter 8, Ranged Sniper 6 |
+| AP per round | **Per character**, and set by map size: 3×3 → 3, 4×4 → 3, 5×5 → 4 (tunable). Nothing is shared across a team. |
+| Damage per hit | Melee 3, ranged 2 (a guard blocks the heaviest hit) |
 
 **Who fights on each map**
 
@@ -63,16 +63,16 @@ Units may share a square, but **at most 4 units (any mix of sides) fit in one sq
 
 | Action | AP | Effect |
 |---|---|---|
-| **Move** | 1 per square | Any reachable square in one go, as far as your remaining AP allows (diagonals count as 1 square); hover shows the path and cost, like ranged. |
+| **Move** | 1 per square | Any reachable square in one go, as far as your remaining AP allows (4-directional: a diagonal step costs 2, so the reachable area is a diamond); hover shows the path and cost, like ranged. |
 | **Melee** | 1 | Hits an opponent in **your own square**. |
-| **Ranged** | 1 + distance (min 2) | Aimed at a **square**; hits whoever stands there when it fires. Can never target your own square. |
+| **Ranged** | 1 per square of distance (min 1) | Aimed at a **square**; hits whoever stands there when it fires. Can never target your own square. |
 | **Guard** | 1 | Blocks **one** hit landing on the same step it is played. Lasts only that step. A guard that really blocks a hit also earns the **guard charge** (below). |
 
 **Guard charge.** A successful guard (it actually blocked a hit) gives that character **+1 AP in the next round only**. It is per character, applies to enemies too, never exceeds +1 and is **repeatable**: use the bonus, guard successfully again, and you have the extra AP again. Unused bonus AP is lost at the end of that round. The UI shows the bonus as a **gold dot** after the normal AP dots: a `+●` pops in on the card the moment the guard blocks, and the dot **blinks** during the next planning phase as a reminder to use it. A bonus round has one extra step. A clash cancels the strikes inside it, so a guard doesn't earn anything there. Buttons whose action the remaining AP can't pay for (Ranged under 2 AP, anything at 0 AP) are disabled.
 
 **Long moves.** A move costs 1 AP per square travelled and covers up to the remaining AP in one action (resolved in a single step, like a ranged attack). Every reachable square shows its cost while you plan. If a knock-back moves a unit before its planned move, it covers as many squares as the move's cost allows and stops short. Enemies plan long moves too.
 
-Distance is Chebyshev (diagonals count as 1). Ranged cost is measured from where you will be at that point of your plan. Hovering a ranged target highlights the track and shows `dist n`.
+Ranged distance is Chebyshev (diagonals count as 1); movement distance is Manhattan (diagonal = 2). Ranged cost is measured from where you will be at that point of your plan. Hovering a ranged target highlights the track and shows `dist n`.
 
 Details that were decided deliberately:
 
@@ -123,7 +123,7 @@ During a clash the battle pauses and a **click minigame** runs:
 - A row of prompts appears. Each prompt is a ⚔️ (**left click**) or a 🛡️ (**right click**), with a mouse icon showing which button.
 - You click the matching button for each prompt in order.
 - **Two wrong clicks total = you lose the clash** (`CLASH_MAX_FAILS = 2`). Finishing the row with fewer than two misses = you win.
-- **Win:** every ally's strike lands, so each enemy in that clash takes **one hit per ally** (3 allies = 3 hits = 6 damage) and is knocked back.
+- **Win:** every ally's strike lands, so each enemy in that clash takes **one hit per ally** (3 allies = 3 hits = 9 damage) and is knocked back.
 - **Lose:** each enemy in that clash hits one of the clashing player characters (chosen at random). The other allies are not hurt.
 - **After a clash, only the losing side is thrown clear** to adjacent squares (all of them, hit or not); the winners keep the square. Allies and enemies that both lost (separate clashes on one square) land on **different** squares; each side tends to land together (`CLASH_SHARE_PCT`, 60% per unit) but not always. If no clean square has room, any adjacent square with room is used.
 - Clashes in the same step play one after the other (the panel names who is clashing with whom). The human always does the clicking.
@@ -169,6 +169,7 @@ Rules shared by all styles:
 - **Outnumbering (not a must):** a melee style (Chaser, Hybrid) gets a small score bonus (`GANG_BONUS`, 0.4 per extra enemy, up to 2) for striking the same square on the same step as another enemy's committed melee, and a few "join that strike" candidate plans are generated, so 2-vs-1 and 3-vs-1 clashes against you happen more often. In a 40-round test the share of rounds with such a gang-up rose from about 50% to about 78%.
 - **Long moves:** the plan generators pick any square within the unit's remaining AP (cost = squares travelled), usually the one closest to the target half the time, so enemies close in with one action like a player can.
 - **Guard charge in the AI:** each simulated run where a guard really blocks earns a score bonus (Chaser 0.5, Hybrid 0.6, Sniper 0.9), and 60 guard variants of the best-looking plans are tested so guards are chosen on purpose. A sniper with a player in its face prefers to move away first, then chooses guard or melee. Extra guards in one plan are penalised slightly (the charge caps at +1).
+- **Heat (anti-camping):** every ranged shot a character fires adds 1 heat to it; moving removes heat equal to the AP spent on the move (no instant reset, so shuffling one square at a time barely helps). From **2 heat** shooter-minded enemies (Ranged Sniper; a Hybrid Fighter on a weighted coin flip each round: ~10% shooter-minded with a player on its own square, ~40% when one is adjacent, ~70% when farther away) aim at that character more often and value hurting it more; from **3 heat** much more strongly (`heatTarget`, `heatWeight`). Melee-minded enemies (Chasers, and the Hybrid in melee mode) ignore heat: distance decides for them. The character card shows `🎯견제 n`. Actions themselves never change with map size; heat is the only answer to standing still and shooting.
 
 Known weaknesses: enemies never plan around clash outcomes beyond a coin flip, and push destinations are random, not tactical.
 
@@ -204,10 +205,10 @@ The game is **visual first**: there are no plan-list text panels and no per-step
 
 ## 6. Balance notes
 
-- Everyone has **8 HP** at 2 damage per hit (four hits to defeat anyone). You are usually outnumbered (1 vs 2, 2 vs 3, 3 vs 4–5); enemy count and HP are the main knobs.
-- **AP follows the map size:** 3×3 → 3 AP, 4×4 → 4 AP, 5×5 → 5 AP.
-- Ranged reach is `AP − 1` squares (cost is 1 + distance), so reach grows with the map and a ranged shot can cover most of the board.
-- Losing a **double clash** costs 4 HP in total (two hits, taken by whichever of your clashing characters the enemies pick); winning it costs each enemy 2 of their 8. It is a big gamble for the player. Tune with HP, damage and prompt ranges.
+- Players have **8 HP**; enemies 10 / 8 / 6 (Chaser / Hybrid / Sniper). Melee hits for 3, ranged for 2. You are usually outnumbered (1 vs 2, 2 vs 3, 3 vs 4–5); enemy count and HP are the main knobs.
+- **AP follows the stage:** 3×3 → 3 AP, 4×4 → 3 AP, 5×5 → 4 AP.
+- Ranged reach is `AP` squares (cost = distance, same as a move), so a shot always reaches at least as far as you can walk.
+- Losing a **double clash** costs 6 HP in total (two hits, taken by whichever of your clashing characters the enemies pick); winning it costs each enemy 3 of their HP. It is a big gamble for the player. Tune with HP, damage and prompt ranges.
 - Higher AP lengthens plans and made repeated enemy melee more common until the repeat penalty was added.
 
 ---
@@ -276,7 +277,7 @@ Open questions:
 | Idea | Outcome |
 |---|---|
 | Treat AP as time (an action of cost 2 takes two ticks) | Tried, **reverted** — unintuitive. |
-| Merge melee and ranged into one "attack" | Rejected; kept separate (melee 1 AP own square, ranged 2+ AP). |
+| Merge melee and ranged into one "attack" | Rejected; kept separate (melee 1 AP own square, ranged 1+ AP). |
 | Show enemy **targets only** instead of full plans | Tried, **reverted** — hiding movement turns the game into guessing, and a sniper could run away indefinitely. With full reveal the player can see and cut off its retreat. |
 | "Engaged units can't be shot at" | Tried and **removed** — shots are locked at planning; only "can't target your own square" remains. |
 | Melee clash depends on chosen target | Tried, **reverted** — clash takes priority over target choice. |

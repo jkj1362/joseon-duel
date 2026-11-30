@@ -1,8 +1,8 @@
-# Joseon Duel
+# 예측 턴제 전투
 
 A small turn-based tactics game for the browser. Open `index.html` — no build step.
 
-Every character has 8 HP and a per-character AP budget that follows the map size (3×3 → 3 AP, 4×4 → 4, 5×5 → 5). Each round the enemies plan first and **show their whole plan**, then you plan, then all actions resolve step by step, simultaneously.
+Three stages (3×3, 4×4, 5×5). Your characters have 8 HP; enemies have 10 (Melee Chaser), 8 (Hybrid) or 6 (Sniper). Melee hits for 3, ranged for 2. Each character has its own AP budget (3×3 → 3 AP, 4×4 → 3, 5×5 → 4). Each round the enemies plan first and **show their whole plan**, then you plan, then all actions resolve step by step, simultaneously.
 
 | Map | You | Enemies |
 |---|---|---|
@@ -14,7 +14,7 @@ Every character has 8 HP and a per-character AP budget that follows the map size
 |---|---|---|
 | Move | 1 per square | Up to as far as your AP allows in one go, diagonals allowed |
 | Melee | 1 | Hits an opponent in your own square |
-| Ranged | 1 + distance (min 2) | Hits whoever is in a *different* square when it fires; shown as an arc |
+| Ranged | 1 per square of distance (min 1) | Hits whoever is in a *different* square when it fires; shown as an arc |
 | Guard | 1 | Blocks one hit on the step it is played; a block gives +1 AP next round |
 
 - At most 4 units fit in one square.
