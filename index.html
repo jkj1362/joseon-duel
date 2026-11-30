@@ -177,7 +177,7 @@
     <div class="btns">
       <button class="act" data-a="move">👣 이동 (1+)</button>
       <button class="act" data-a="melee">⚔️ 근접 (1)</button>
-      <button class="act" data-a="ranged">🏹 원거리 (1+)</button>
+      <button class="act" data-a="ranged">🏹 원거리 (2+)</button>
       <button class="act" data-a="guard">🛡️ 방어 (1)</button>
       <button class="sm" id="showall" title="모든 유닛의 모든 단계를 표시 (Shift로 전환)">👁 전체 경로 (Shift)</button>
       <button class="sm" id="undo">↩ 되돌리기</button>
@@ -206,7 +206,7 @@
     <li>전투는 단계별로 진행됩니다. 모든 유닛의 1번째 행동이 동시에 실행되고, 이어서 2번째 행동... 한 단계 안에서는 방어 → 이동 → 공격 순입니다.</li>
     <li>이동: 상하좌우 1칸당 AP 1(대각선 한 칸은 2), 남은 AP 한도 내에서 한 번에 멀리 — 갈 수 있는 범위는 마름모 모양입니다. 각 칸에 비용이 표시됩니다. 방어: AP 1, 그 단계에 맞는 공격 1회를 막습니다. <b>방어 충전:</b> 실제로 공격을 막으면 다음 라운드에만 AP +1(금색 점, 깜빡임 — 안 쓰면 사라짐). 최대 +1이며 반복 획득이 가능합니다.</li>
     <li>근접: AP 1, 자신의 칸에 있는 적을 공격합니다.</li>
-    <li>원거리: 이동처럼 거리 1칸당 AP 1 (대각선도 1칸), 남은 AP 한도 내에서 한 번에 멀리 쏠 수 있습니다. 자기 칸은 목표로 삼을 수 없어 최소 AP 1이며, AP <span class="v-ap"></span>로는 최대 <span class="v-reach"></span>칸 거리까지 쏠 수 있습니다. 계획 시점의 위치를 기준으로 비용이 계산되고, 쏘는 순간 그 칸에 있는 적에게 맞습니다. 사격은 계획 때 고정됩니다.</li>
+    <li>원거리: AP 1+n (n = 목표까지 거리, 대각선도 1칸). 자기 칸은 목표로 삼을 수 없어 최소 2 AP이며, AP <span class="v-ap"></span>로는 최대 <span class="v-reach"></span>칸 거리까지 쏠 수 있습니다. 계획 시점의 위치를 기준으로 비용이 계산되고, 쏘는 순간 그 칸에 있는 적에게 맞습니다. 사격은 계획 때 고정됩니다.</li>
     <li>모두 한 칸을 공유할 수 있지만, 한 칸에는 최대 4명까지입니다. 가득 찬 칸에 들어가려 하면 막혀서 제자리에 남고, 마지막 자리를 두고 경쟁하면 무작위로 한 명이 들어갑니다.</li>
     <li>같은 단계에 같은 칸에서 서로 근접 공격하면 칼싸움(충돌)이 벌어집니다. 큰 쪽이 작은 쪽에 균등 분할되어 각각 하나의 충돌이 됩니다. 칸이 확대되고 위에 클릭 프롬프트가 나타납니다(적 한 명당 3~6개 합산). ⚔️는 좌클릭, 🛡️는 우클릭. 두 번 틀리면 그 충돌에서 집니다. 이기면 아군 한 명당 한 번씩 적이 피해를 입고 밀려납니다. 지면 적 한 명마다 아군 중 무작위 한 명을 공격하고, 진 쪽만 인접 칸으로 밀려납니다(이긴 쪽은 칸 유지).</li>
     <li>근접 피해를 입은 유닛은 무작위 인접 칸으로 밀려납니다(완전히 막은 경우 제외).</li>
@@ -293,7 +293,7 @@ const projPos = (plan, pos) => { for (const a of plan) if (a.t==='move') pos = a
 const apOf = (k, s = S) => AP + ((s[k] && s[k].bonus) || 0);
 const left = (plan, k) => apOf(k) - plan.reduce((s,a)=>s+a.cost, 0);
 const mk = (t, extra={}) => ({ t, cost:1, ...extra });
-const mkRanged = (from, at) => mk('ranged', { at, cost:dist(from, at), from });
+const mkRanged = (from, at) => mk('ranged', { at, cost:1 + dist(from, at), from });
 const tgtTag = a => a.tgt ? ` [${UNITS[a.tgt].name}]` : '';
 const describe = a => a.t==='move' ? `이동 → ${cname(a.to)}${a.cost>1 ? ` (${a.cost} AP)` : ''}`
   : a.t==='melee' ? '근접 (같은 칸)' + (a.clash ? ' ⚡충돌' : tgtTag(a))
@@ -482,7 +482,7 @@ function chasePlan(start, target){
   while (ap > 0){
     const d = dist(pos, target), md = mdist(pos, target);
     if (d === 0){ plan.push(mk(Math.random()<0.7 ? 'melee' : 'guard')); ap--; continue; }
-    if (PSHOOT && d <= ap && Math.random() < 0.5){ const a = mkRanged(pos, target); plan.push(a); ap -= a.cost; continue; }
+    if (PSHOOT && d+1 <= ap && Math.random() < 0.5){ const a = mkRanged(pos, target); plan.push(a); ap -= a.cost; continue; }
     const mv = pickMove(pos, ap, c => mdist(c,target) < md, c => -mdist(c,target)); plan.push(mv); pos = mv.to; ap -= mv.cost;
   }
   return plan;
@@ -493,7 +493,7 @@ function smartPlan(start, targetAt){
   while (ap > 0){
     const t = targetAt(plan.length), d = dist(pos, t);
     if (d === 0){ plan.push(mk(Math.random()<0.8 ? 'melee' : 'guard')); ap--; }
-    else if (d <= ap && Math.random() < 0.7){ const a = mkRanged(pos, t); plan.push(a); ap -= a.cost; }
+    else if (d+1 <= ap && Math.random() < 0.7){ const a = mkRanged(pos, t); plan.push(a); ap -= a.cost; }
     else { const mv = pickMove(pos, ap, c => mdist(c,t) < mdist(pos,t), c => -mdist(c,t)); plan.push(mv); pos = mv.to; ap -= mv.cost; }
   }
   return plan;
@@ -514,7 +514,7 @@ function holdPlan(start, target){
   const plan = []; let ap = PAP;
   while (ap > 0){
     const d = dist(start, target);
-    if (d>0 && d <= ap && Math.random() < 0.6){ const a = mkRanged(start, target); plan.push(a); ap -= a.cost; }
+    if (d>0 && d+1 <= ap && Math.random() < 0.6){ const a = mkRanged(start, target); plan.push(a); ap -= a.cost; }
     else { plan.push(mk(Math.random()<0.6 ? 'melee' : 'guard')); ap--; }
   }
   return plan;
@@ -525,7 +525,7 @@ function snipePlan(start, target){
   const plan = []; let ap = PAP;
   while (ap > 0){
     const d = dist(start, target);
-    if (d>0 && d <= ap && Math.random() < 0.8){ const a = mkRanged(start, target); plan.push(a); ap -= a.cost; }
+    if (d>0 && d+1 <= ap && Math.random() < 0.8){ const a = mkRanged(start, target); plan.push(a); ap -= a.cost; }
     else { plan.push(mk(d===0 ? 'melee' : 'guard')); ap--; }
   }
   return plan;
@@ -536,21 +536,21 @@ function kitePlan(start, target){
   while (ap > 0){
     const d = dist(pos, target);
     if (d <= 1 && Math.random() < 0.7){
-      const mv = pickMove(pos, Math.max(1, ap-1), () => true, c => mdist(c,target));   // back away, leaving AP to shoot afterwards
+      const mv = pickMove(pos, Math.max(1, ap-2), () => true, c => mdist(c,target));   // back away, leaving AP to shoot afterwards
       plan.push(mv); pos = mv.to; ap -= mv.cost;
-    } else if (d>0 && d <= ap){ const a = mkRanged(pos, target); plan.push(a); ap -= a.cost; }
+    } else if (d>0 && d+1 <= ap){ const a = mkRanged(pos, target); plan.push(a); ap -= a.cost; }
     else { plan.push(mk('guard')); ap--; }
   }
   return plan;
 }
-// Close in just far enough to get the target inside shooting reach (AP squares), then shoot; keep distance otherwise.
+// Close in just far enough to get the target inside shooting reach (AP-1 squares), then shoot; keep distance otherwise.
 function approachPlan(start, target){
   const plan = []; let ap = PAP, pos = start;
   while (ap > 0){
     const d = dist(pos, target);
-    if (d > PAP){                                   // out of reach: step toward the target
+    if (d > PAP-1){                                   // out of reach: step toward the target
       const mv = pickMove(pos, ap, c => dist(c,target) < d && dist(c,target) >= Math.min(2, d-1), c => -dist(c,target)); plan.push(mv); pos = mv.to; ap -= mv.cost;
-    } else if (d>0 && d <= ap){ const a = mkRanged(pos, target); plan.push(a); ap -= a.cost; }
+    } else if (d>0 && d+1 <= ap){ const a = mkRanged(pos, target); plan.push(a); ap -= a.cost; }
     else { plan.push(mk(d===0 ? 'melee' : 'guard')); ap--; }
   }
   return plan;
@@ -644,7 +644,7 @@ function aiPlanCore(state, k, chosen){
       tot += STY.hp*f[k].hp - 1.5*PLAYERS.reduce((a,p) => a + hw(p)*f[p].hp, 0)/PLAYERS.reduce((a,p) => a + hw(p), 0);   // sniper protects itself more
       tot += style==='brawler' ? -0.5*d + (d===0 ? 0.6 : 0)              // brawler wants your square
            : style==='hybrid'  ? -0.2*d + (d===0 ? 0.3 : 0)              // hybrid likes being close but doesn't insist
-                               : 0.6*Math.min(d,2) - (d===0 ? 0.8 : 0) - (d > apOf(k,state) ? 1.5 : 0);   // sniper wants range, hates your square (can't shoot you there), and never wants to end out of shooting reach
+                               : 0.6*Math.min(d,2) - (d===0 ? 0.8 : 0) - (d > apOf(k,state)-1 ? 1.5 : 0);   // sniper wants range, hates your square (can't shoot you there), and never wants to end out of shooting reach
     }
     // Taste for the style's own actions.
     const count = t => cand.filter(a => a.t===t).length;
@@ -784,13 +784,15 @@ function drawPlans(){
     const el = moved > 0 ? (g || t) : (t || g);
     return el ? mid(el) : sqc(sq);
   };
+  const nth = {};                                                             // shots by the same unit at the same square fan out (own arc height), so each step stays readable
   LINES = lines.map(l => {
+    const gk = l.k + '>' + l.to, idx = nth[gk] = (nth[gk] === undefined ? 0 : nth[gk] + 1);
     const key = l.k + ':' + l.j, foes = isPlayer(l.k) ? ENEMIES : PLAYERS;
     const hit = foes.filter(u => alive(S,u) && posAt(u, l.j)===l.to), u2 = hit.includes(l.tgt) ? l.tgt : hit[0];      // who will be standing there when it fires
     const p1 = iconAt(l.k, l.from, l.moved);
     const p2 = u2 ? iconAt(u2, l.to, posAt(u2, l.j)!==S[u2].pos ? 99 : 0) : sqc(l.to);
     // the shot flies in a parabola-like arc that bends upward (a quadratic curve with its control point lifted above the middle); near-vertical shots bulge sideways instead
-    const dx = p2.x-p1.x, dy = p2.y-p1.y, len = Math.hypot(dx, dy) || 1, hgt = Math.min(Math.max(len*.3, cell*.2), cell*1.2), mx = (p1.x+p2.x)/2, my = (p1.y+p2.y)/2;
+    const dx = p2.x-p1.x, dy = p2.y-p1.y, len = Math.hypot(dx, dy) || 1, hgt = Math.min(Math.max(len*.3, cell*.2), cell*1.2) * (1 + .5*idx), mx = (p1.x+p2.x)/2, my = (p1.y+p2.y)/2;
     const c = Math.abs(dx) >= len*.3 ? { x:mx, y:my - hgt } : { x:mx + hgt, y:my };
     const pts = Array.from({ length:41 }, (_, q) => { const t = q/40; return { x:(1-t)*(1-t)*p1.x + 2*(1-t)*t*c.x + t*t*p2.x, y:(1-t)*(1-t)*p1.y + 2*(1-t)*t*c.y + t*t*p2.y }; });
     return { ...l, key, p1, p2, pts, bright:focused(l.k) || hoverLine===key || hoverCell===l.to };
@@ -806,6 +808,7 @@ function drawPlans(){
     const path = i0 < ib ? 'M' + pts.slice(i0, ib+1).map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L') : '';
     return `<g>`
       + (path ? `<path d="${path}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-dasharray="${lw*3.2} ${lw*2.6}" opacity="${b ? .95 : .4}"/>` : '')
+      + (() => { const m = pts[20], fs = Math.max(10, cell*(b ? .12 : .1)), w = fs*1.5; return `<rect x="${m.x-w/2}" y="${m.y-fs*.7}" width="${w}" height="${fs*1.4}" rx="${fs*.7}" fill="${col}" opacity="${b ? 1 : .75}"/><text x="${m.x}" y="${m.y}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="800" fill="#10131a">${l.n}</text>`; })()
       + `<polygon points="${tip.x},${tip.y} ${tip.x-ux*h+px*h*.6},${tip.y-uy*h+py*h*.6} ${tip.x-ux*h-px*h*.6},${tip.y-uy*h-py*h*.6}" fill="${col}" opacity="${op}"/>`
       + `<circle cx="${l.p2.x}" cy="${l.p2.y}" r="${R}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${op}"/>`
       + [[1,0],[-1,0],[0,1],[0,-1]].map(([cx, cy]) => `<line x1="${l.p2.x+cx*R*.55}" y1="${l.p2.y+cy*R*.55}" x2="${l.p2.x+cx*R*1.35}" y2="${l.p2.y+cy*R*1.35}" stroke="${col}" stroke-width="${sw}" opacity="${op}"/>`).join('')
@@ -845,7 +848,7 @@ function canCell(i){
   if (phase!=='plan' || !mode || pending || !sel) return null;
   const pos = projPos(myPlans[sel], S[sel].pos), ap = left(myPlans[sel], sel);
   if (mode==='move'){ const c = mdist(pos,i); return i!==pos && c<=ap && !squareFull(i) ? c : null; }
-  if (mode==='ranged'){ if (i===pos) return null; const c = dist(pos,i); return c<=ap ? c : null; }
+  if (mode==='ranged'){ if (i===pos) return null; const c = 1 + dist(pos,i); return c<=ap ? c : null; }
   return null;
 }
 
@@ -892,7 +895,7 @@ function render(flash=[], trail=[]){
   const apLeft = sel && myPlans[sel] ? left(myPlans[sel], sel) : 0;
   document.querySelectorAll('button.act').forEach(b => {
     b.classList.toggle('sel', mode===b.dataset.a);
-    b.disabled = !planning || apLeft < 1 || !!pending;
+    b.disabled = !planning || apLeft < (b.dataset.a==='ranged' ? 2 : 1) || !!pending;   // ranged costs at least 2 AP
   });
   $('pick').innerHTML = planning && pending ? `그 칸에 적이 여럿 있습니다 — 누구를 공격할까요?<div class="btns">${
     pending.c.map(k => `<button class="sm" data-pick="${k}">${UNITS[k].tok} ${UNITS[k].name}</button>`).join('')}</div>` : '';
@@ -1204,7 +1207,7 @@ function setStage(st){
   AP = num('ap', CFG.AP); HP_P = num('hp', CFG.HP_P); DMG = num('dmg', CFG.DMG); RDMG = num('rdmg', CFG.RDMG);
   PAP = AP;
   buildBoard(); layout(); buildTuning();
-  setV('hp',HP_P); setV('ap',AP); setV('dmg',DMG); setV('rdmg',RDMG); setV('reach',AP);
+  setV('hp',HP_P); setV('ap',AP); setV('dmg',DMG); setV('rdmg',RDMG); setV('reach',Math.max(0,AP-1));
   document.title = '예측 턴제 전투 ' + N + '×' + N;
   $('stagetag').textContent = `${stage}단계 · ${N}×${N}`;
 }

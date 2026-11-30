@@ -10,7 +10,7 @@ Status: working prototype (single-file browser game, `index.html`). This documen
 
 A small, readable, turn-based tactics duel played on a tiny grid. Each round the enemies **commit and reveal** their plans first, then you plan a reaction with the same action budget, and then everything resolves **simultaneously**. The fun is in reading the enemy plan, predicting how it collides with yours, and winning the exchanges — plus a short hands-on **sword-clash minigame** when two melee strikes meet.
 
-(The grid is 3×3 only because it began as a "tic-tac-toe-shaped" board. There is no tic-tac-toe in the rules.)
+The game is played in **three stages** on 3×3, 4×4 and 5×5 boards. The whole interface is in **Korean**; this document uses English names, with the on-screen Korean label in parentheses where it helps.
 
 ### Pillars
 
@@ -26,7 +26,18 @@ A small, readable, turn-based tactics duel played on a tiny grid. Each round the
 
 1. **Plan phase.** The enemies' plans are shown on the board (ghost tokens, firing lines, badges; see §5). You spend your action points (AP) on an ordered plan.
 2. **Battle phase.** The plans resolve step by step. Each step: guards, then moves, then attacks, then damage, then knock-back.
-3. **Next round** until all enemies are defeated (win) or you reach 0 HP (lose). A simultaneous double knock-out is a draw.
+3. **Next round** until all enemies are defeated (win) or your whole party is down (lose). A simultaneous double knock-out counts as a defeat.
+
+### Game flow
+
+1. **Main menu** (예측 턴제 전투) with a single **게임 시작 (Start game)** button.
+2. **Stage 1 (3×3)**, **stage 2 (4×4)**, **stage 3 (5×5, the end).** Each stage opens with a banner (`N단계`, board size, round 1); every later round opens with a `라운드 N` banner (about 1.3 s, then the AI plans).
+3. **Result screen** at the end of every match:
+   - **Victory** (stages 1–2): **다음 단계 →** (next stage).
+   - **Defeat** (or a draw): **다시 도전** (retry the same stage) or **메인 메뉴**.
+   - **Stage 3 cleared:** "게임 클리어!" with **처음부터 다시 (1단계)** (restart from 3×3) or **메인 메뉴**.
+4. A tutorial at the start of stage 1 is **planned**, not built (§7).
+5. For testing, opening the page with `?n=3|4|5` skips the menu and starts that stage directly.
 
 ---
 
@@ -45,7 +56,7 @@ A small, readable, turn-based tactics duel played on a tiny grid. Each round the
 
 | Map | Your party | Enemies |
 |---|---|---|
-| 3×3 | 1 character ("You") | 2 — Melee Chaser + Ranged Sniper |
+| 3×3 | 1 character (shown as "당신") | 2 — Melee Chaser + Ranged Sniper |
 | 4×4 | 2 characters | 3 — Melee Chaser + Hybrid Fighter + Ranged Sniper |
 | 5×5 | 3 characters | 4 or 5 — one Ranged Sniper plus 3–4 Melee Chasers / Hybrid Fighters (random mix, never all the same type) |
 
@@ -55,40 +66,40 @@ The line-up is drawn each game by `enemyStyles(N)`. Hybrid Fighters first appear
 
 Units may share a square, but **at most 4 units (any mix of sides) fit in one square** (`CAP` in the script). There is no friendly fire.
 
-- **Blocked moves.** Moves resolve together. If more units try to enter a square than it has room for, the ones already there stay, and the arrivals get in in a random order; the late ones are blocked and stay in the square they came from ("can't enter — it's full"). While planning, the move buttons show "full" on squares that are expected to be full at that step.
+- **Blocked moves.** Moves resolve together. If more units try to enter a square than it has room for, the ones already there stay, and the arrivals get in in a random order; the late ones are blocked and stay in the square they came from (log: "진입 실패 (가득 참)"). While planning, squares that are expected to be full at that step show **가득 (full)**.
 - **Knock-back** also avoids full squares; if no neighbouring square has room, the unit isn't pushed.
-- Icons are a fixed, small size. Each square is a two-column grid, **allies on the left and enemies on the right** (real tokens first, then ghosts); a lone side is centred. Badges are a separate layer around the icons and never move them (§5).
+- Icons are a fixed, small size, placed on fixed positions that depend only on how many allies and enemies are on the square (allies left, enemies right); badges are an overlay and never move them (§5).
 
 ### 3.2 Actions
 
 | Action | AP | Effect |
 |---|---|---|
-| **Move** | 1 per square | Any reachable square in one go, as far as your remaining AP allows (4-directional: a diagonal step costs 2, so the reachable area is a diamond); hover shows the path and cost, like ranged. |
+| **Move** | 1 per orthogonal square (a diagonal step = 2) | Any square within your remaining AP **in movement distance** (|Δx| + |Δy|), in one go, so the reachable area is a **diamond**. Hover shows the path (longer axis first) and each square shows its cost. |
 | **Melee** | 1 | Hits an opponent in **your own square**. |
-| **Ranged** | 1 per square of distance (min 1) | Aimed at a **square**; hits whoever stands there when it fires. Can never target your own square. |
+| **Ranged** | 1 + distance (min 2) | Aimed at a **square**; hits whoever stands there when it fires. Can never target your own square. |
 | **Guard** | 1 | Blocks **one** hit landing on the same step it is played. Lasts only that step. A guard that really blocks a hit also earns the **guard charge** (below). |
 
 **Guard charge.** A successful guard (it actually blocked a hit) gives that character **+1 AP in the next round only**. It is per character, applies to enemies too, never exceeds +1 and is **repeatable**: use the bonus, guard successfully again, and you have the extra AP again. Unused bonus AP is lost at the end of that round. The UI shows the bonus as a **gold dot** after the normal AP dots: a `+●` pops in on the card the moment the guard blocks, and the dot **blinks** during the next planning phase as a reminder to use it. A bonus round has one extra step. A clash cancels the strikes inside it, so a guard doesn't earn anything there. Buttons whose action the remaining AP can't pay for (Ranged under 2 AP, anything at 0 AP) are disabled.
 
-**Long moves.** A move costs 1 AP per square travelled and covers up to the remaining AP in one action (resolved in a single step, like a ranged attack). Every reachable square shows its cost while you plan. If a knock-back moves a unit before its planned move, it covers as many squares as the move's cost allows and stops short. Enemies plan long moves too.
+**Long moves.** A move costs its movement distance in AP and covers up to the remaining AP in one action (resolved in a single step, like a ranged attack). Every reachable square shows its cost while you plan. If a knock-back moves a unit before its planned move, it covers as many squares as the move's cost allows (one orthogonal step at a time, longer axis first) and stops short. Enemies plan long moves too.
 
-Ranged distance is Chebyshev (diagonals count as 1); movement distance is Manhattan (diagonal = 2). Ranged cost is measured from where you will be at that point of your plan. Hovering a ranged target highlights the track and shows `dist n`.
+Ranged distance and knock-back adjacency are Chebyshev (diagonals count as 1); movement distance is Manhattan (diagonal = 2). Ranged reach is therefore `AP − 1` squares. Ranged cost is measured from where you will be at that point of your plan. Hovering a ranged target highlights the track and shows `dist n`. **Actions are identical on every map**: nothing about move, melee, ranged or guard changes with board size (a per-map ranged cap and a per-round limit on how often an action may be used were both considered and rejected).
 
 Details that were decided deliberately:
 
 - **A shot is locked in at planning.** If someone steps onto the shooter's square afterwards, the shot still goes to its target square.
 - **You can't shoot the unit sharing your square**, but you can always shoot a *different* square, even while sharing. To hit a unit in your square, melee it or step away and shoot.
 - **One attack hits one unit.** If several enemies share the target square, you choose which one when planning (a prompt appears) — except when a melee clash applies (see below).
-- **Guard blocks only one hit per step.** Two simultaneous hits: one still lands. **(open — see §9)**
+- **Guard blocks only one hit per step**, and it blocks the **heaviest** one (melee 3 beats ranged 2). Two simultaneous hits: the other still lands. **(open — see §9)**
 
 ### 3.3 Step resolution
 
 Each unit's Nth planned action resolves on step N, all together. Within a step:
 
 1. Guards go up.
-2. Moves happen. (A planned move is aimed at a square. If a knock-back has left the unit too far from it, it takes one step toward it instead of teleporting.)
+2. Moves happen. (A planned move is aimed at a square. If a knock-back has left the unit farther from it than the move's cost, it covers as many squares as the cost allows toward it instead of teleporting. Moving also cools the character's **heat**, §4.5.)
 3. Melee clash check (§3.5).
-4. Attacks resolve; damage is applied after all attacks, with guard blocking one hit per unit.
+4. Attacks resolve (each ranged shot adds 1 **heat** to its shooter, §4.5); damage is applied after all attacks, with guard blocking the heaviest hit per unit.
 5. Knock-back (§3.4).
 6. All guards drop (guard only covers the step it was played in).
 
@@ -136,40 +147,143 @@ Input is ignored for the first half second so the player can get ready. There is
 
 ### 3.6 Win / lose
 
-Defeat both enemies to win. You lose at 0 HP. If both happen on the same step it is a draw.
+Defeat **every** enemy to win. You lose when your **whole party** is at 0 HP. If both happen on the same step it counts as a defeat ("무승부 — 실패"). Each match ends on a result screen (see Game flow).
 
 ---
 
 ## 4. Enemy AI
 
-Enemies plan before you, so they cannot see your plan. Enemy A plans first; Enemy B sees A's committed plan.
+The AI never sees your plan. Enemies plan **in order (A, B, C…)** and each one sees the plans already committed by the enemies before it (`chosen`), then everything is revealed on the board. The AI works by **generating many candidate plans, scoring each one by simulating it with the real rules against guessed player plans, and picking one of the best**. The pipeline is the same for every type; the types differ in what they are allowed to do, how they generate candidates, how they pick a target and which score terms they weigh.
 
-### 4.1 Method
+### 4.1 Decision pipeline (common to all types)
 
-For each enemy the AI samples a few hundred **candidate plans** and scores each by **simulating it against many guessed player plans**, then picks randomly among plans within 0.35 of the best score (so it doesn't always do the same thing).
+1. **Context.** Live player characters, the **nearest** player (`np`), whether one is **up in the unit's face** (`near` = within 1 square, diagonals included), the unit's AP this round (base AP + guard-charge bonus) and whether it may shoot (not for Melee Chasers).
+2. **Target choice (per candidate).** Each candidate plan is aimed at one square. Default: the nearest player 70% of the time, a random live player 30%. Shooter-minded units override this with heat (§4.5).
+3. **Candidates.** About `350·3/units` plans (at least 110; bigger fights get fewer samples so planning stays fast) from the type's generators (§4.3), plus:
+   - **Coverage plans:** one for every square on the board that shoots it or walks there and melees (spots a chance to finish someone off).
+   - **Gang-up plans** (melee types only): join a melee another enemy has already committed to, same square and same step, so the player is outnumbered in the clash.
+   - **Guard variants:** 60 copies of random candidates with one melee swapped for a guard, so guards are tried on purpose.
+4. **Guessed player plans.** Each candidate is tested against every live player character. *Static* guesses (shared across candidates): 32% random plan, 42% charge at an enemy, 26% hold position and shoot/melee/guard. *Reactive* guesses (made per candidate, see its path): 33% a player who reads the plan and goes where the enemy will be, 67% a player who steps away from it every step.
+5. **Simulation.** The candidate and the guessed plans (plus the plans of enemies that already committed) are resolved with the real step rules (`simulate`); a clash is a coin flip.
+6. **Score** (averaged over all simulated runs, then extra terms added):
 
-- **Candidate generators:** random plan, chase plan, snipe plan (shoot from here), kite plan (back away, then shoot), approach plan (close in just enough to get you into shooting reach), and coverage plans that deliberately cover each square.
-- **Guessed player plans:** random, charging at the enemy, holding position, a player who reads the enemy plan (`smartPlan`), and a player who **steps away** each step (`evadePlan`).
-- **Look-ahead for clashes** treats a clash as a coin flip.
-- **Several player characters:** each candidate plan is simulated against guessed plans for *every* player character. Enemies aim at the nearest character most of the time, sometimes at another one. A kill bonus applies per player character downed, and a bigger one for finishing off the whole party. In bigger fights the AI uses fewer samples per enemy so planning stays fast (under about 0.3 s total at 5×5).
+| Term | Effect |
+|---|---|
+| Own HP left | `+w·HP`, with `w` by type (Chaser 0.4, Hybrid 0.65, Sniper 0.9: how much it protects itself) |
+| Player HP | `−1.5 ×` the (weighted) average HP of the players; hot players count more (§4.5) |
+| Distance to the nearest player at the end | by type (§4.3) |
+| Guard charge | `+earn` per run where its guard really blocks (Chaser 0.5, Hybrid 0.6, Sniper 0.9) |
+| **Lethal priority** | `+3` per player character downed, `+8` for wiping the party. Beats any style preference, so cornering an enemy doesn't win the game |
+| Repeated melee | `−0.9` for each melee beyond the first at the same square (it only pays if the target stands still) |
+| Extra guards | `−0.15` per guard beyond the first (the charge caps at +1 AP) |
+| Gang-up (melee types) | `+0.4 ×` extra enemies striking the same square on the same step (max 2); never a must |
+| Style taste | per type (§4.3) |
 
-### 4.2 Styles
+7. **Choice.** Take every plan within 0.35 of the best score and pick one **at random**, so the enemies don't always do the same thing.
 
-| Style | Enemy | Behaviour |
+### 4.2 Shared movement and shooting rules
+
+- **Long moves:** plan generators pick any square within the unit's remaining AP in **movement distance** (cost = |Δx| + |Δy|); half the time the best-scoring one (usually the closest to the target), otherwise a random one. Enemies close in with one action like a player can.
+- **Shooting:** cost is `1 + distance`; a plan only shoots when the target is within `AP − 1` squares, and never at the unit's own square.
+- **Knock-back and clashes** are not planned around beyond the coin flip; push squares are random.
+
+### 4.3 Per-type behaviour
+
+| | **Melee Chaser** 👾 | **Ranged Sniper** 👹 | **Hybrid Fighter** 🧟 |
+|---|---|---|---|
+| HP | 10 | 6 | 8 |
+| Allowed actions | move, melee, guard (**no ranged**) | all four | all four |
+| Role | Chases and fights in your square | Keeps its distance and shoots | Flexible: prefers melee, but backs off and shoots when it makes sense |
+| Candidate mix | 3 of 4: **chase plan** (walk toward the target, then melee 70% / guard 30% once on its square); 1 of 4: random | 1 of 4 each: random, **snipe** (shoot from here 80%, else guard, or melee if on the target), **kite** (if within 1 square, back away 70% of the time leaving AP to shoot, then shoot), **approach** (step in until the target is within reach `AP−1`, then shoot) | cycle of 6: random, chase (shooting allowed), chase without shooting ×2, kite, approach |
+| Target | nearest 70% / random 30% — **ignores heat** | **always shooter-minded**: heat-aware (§4.5) | **mode drawn each round**: shooter-minded (heat-aware, like the Sniper) with probability **10%** if a player is on its own square, **40%** if one is adjacent, **70%** if farther; otherwise melee-minded (like the Chaser) |
+| Distance at the end | `−0.5 × d`, `+0.6` on a player's square (wants your square) | `+0.6 × min(d, 2)`, `−0.8` on a player's square (can't shoot you there), `−1.5` if it ends **out of its own shooting reach** | `−0.2 × d`, `+0.3` on a player's square (likes it close, doesn't insist) |
+| Action taste | melee `+0.35` for the first, `+0.08` each extra; ranged plans that cost 3+ `−0.25` | ranged `+0.35` each; melee `−0.3` each (`−0.2` when a player is adjacent); with a player adjacent guard `+0.2` each | melee `+0.35` first, `+0.08` extra; ranged `+0.12` (up to 2) |
+| Special | **Closes in first:** if no player is on its square and the plan's first action isn't a move, `−0.8` (a sure kill still outweighs it). Gang-up plans | **Retreats first:** with a player adjacent, a plan that ends farther from it gets `+1.1`, then it chooses guard or melee. No gang-up plans | **Hurt, so it backs off:** at half HP or less with a player adjacent, a plan that ends farther away gets `+0.8` (details below). Gang-up plans |
+
+**Hybrid Fighter: "hurt, so it backs off" in detail.** (`near`, `maxHpOf`, score bonus `+0.8`)
+
+- **Trigger (all three at once, checked when the plan is made):** (1) the nearest player is within 1 square, on its own square or adjacent, diagonals included; (2) the Hybrid has **at most half of its max HP** (8 max, so 4 or less: usually after about two hits); (3) the candidate plan **ends farther from that player than the Hybrid stands now** (final position after the plan's last move, Chebyshev distance to the player's *current* square).
+- **Effect:** such a plan gets a flat `+0.8`. It is not a command. The normal score still counts: the Hybrid's distance term (`−0.2 × d`, `+0.3` on a player's square) and its melee taste (`+0.35`) pull it back towards fighting, the simulations show whether the player simply follows and hits it anyway, and the **lethal priority** (`+3` per kill, `+8` for a wipe) still beats the retreat bonus, so a Hybrid that can finish someone off keeps attacking.
+- **What it produces:** a hurt Hybrid next to you usually steps away with one move and spends the remaining AP on a shot (`ranged +0.12`) or a guard; kite and approach plans in its candidate mix (2 of every 6) supply those shapes. It does not run away every round: with a healthy HP, or with nobody adjacent, nothing changes.
+- **Limits (honest notes):** despite the old label "cornered", the rule does **not** look at walls, escape squares or other enemies; it only compares the final distance to the nearest player. It uses the nearest player's position *now*, not where that player will go (the simulations cover that). It ignores the Chaser and the Sniper (the Sniper has its own, stronger retreat rule: `+1.1` whenever a player is adjacent, at any HP). It applies in both of the Hybrid's modes (shooter-minded or melee-minded).
+
+### 4.4 Rules shared by all types
+
+Short version: every enemy, whatever its type, scores plans with the same set of rules below. The type only changes weights and which plans exist (§4.3).
+
+**1. Lethal priority**
+
+- **Score:** `+3` per player character at 0 HP at the end of a run, `+8` if no player is left alive. Averaged over all runs.
+- **Effect:** a plan that kills in half of the guessed futures gets half the bonus.
+- **Why:** it is larger than every style preference (distance terms < ~1.5, action taste < 0.5), so any type takes a real chance to finish someone. It also stops the exploit "corner the enemy and it plays safe" and gives the Sniper a reason to risk itself.
+
+**2. Repeated melee penalty**
+
+- **Score:** `−0.9` for each melee after the first aimed at the same square (the square the unit stands on at that step). The first melee is free.
+- **Why:** a melee only hits what is in the square when it fires, so repeating it only works against a target that stands still. Without it, higher AP made enemies swing 3–4 times at a square the player had already left.
+
+**3. Extra guard penalty**
+
+- **Score:** `−0.15` for each guard beyond the first in one plan.
+- **Why:** guard charge never exceeds +1 AP, so a second guard mostly adds nothing. It is only a small push, since a guard can still block a real hit.
+- **Exception:** the Sniper gets `+0.2` per guard when a player is adjacent (§4.3).
+
+**4. Guard charge value and guard variants**
+
+- **Score:** in each run where the unit's guard really blocks a hit and the unit survives, `+earn`: Chaser 0.5, Hybrid 0.6, Sniper 0.9. The block gives +1 AP next round.
+- **Variants:** 60 extra candidates are made by copying random candidates and swapping one melee for a guard.
+- **Judged by simulation:** whether the guard sits where a hit lands. A guard that blocks nothing earns nothing and only costs its AP.
+
+**5. Gang-up (outnumbering), not a must**
+
+- **Who:** melee types only. The Sniper never gangs up.
+- **Candidates:** look at melee strikes earlier enemies already committed to, as (step, square) pairs. Build plans that walk to that square (if within the unit's AP), guard until that step, melee there, then fill the rest of the AP (60% melee, 40% guard).
+- **Score:** `+0.4` (`GANG_BONUS`) for each of the unit's melees on the same square and step as a committed melee, at most 2 partners.
+- **Order:** enemies plan in order, so **later** enemies join **earlier** ones. Enemy A has nobody to join.
+- **Measured:** over 40 rounds, rounds with a 2-vs-1 or 3-vs-1 gang-up rose from about 50% to about 78%.
+
+**6. Self-protection weight**
+
+- **Score:** `w × (own HP at the end)`: Chaser 0.4, Hybrid 0.65, Sniper 0.9.
+- **Effect:** the Sniper avoids ending where it can be hit; the Chaser accepts trades.
+
+**7. Random pick among near-best plans**
+
+- **Rule:** every plan within `0.35` of the best score is "good"; one is chosen **uniformly at random**, not by score.
+- **Effect:** the same position gives different plans in different rounds, so enemies are not predictable. Clearly worse plans are never picked.
+
+**8. Fewer samples in bigger fights**
+
+- **Rule:** candidate plans and guessed player plans shrink with the unit count: `350·3/units` candidates, at least 110.
+- **Why:** planning stays fast on 5×5 (about 0.3 s in total).
+- **Cost:** more enemies means a slightly noisier AI.
+
+### 4.5 Heat (anti-camping)
+
+**How heat changes**
+
+- Each ranged shot a character fires: **+1 heat** (in `simulateStep`).
+- Each successful move: **−heat equal to the AP spent** on the move (`mdist`). There is no instant reset, so shuffling one square at a time barely helps.
+- Heat persists across rounds.
+- The character card shows `🎯견제 n`.
+
+**What enemies do with it** (`heatTarget`, `heatWeight`)
+
+| Heat | Chance a shooter-minded enemy aims at the hottest character | Weight on hurting that character |
 |---|---|---|
-| **Melee Chaser** | 👾 | Chases its chosen target. Actions: move, melee, guard only (no ranged). |
-| **Ranged Sniper** | 👹 | Keeps its distance and shoots. When you close in, it prefers to run away, otherwise guards or melees. Closes in if you are out of its shooting reach. Never wants to end a round out of reach. |
-| **Hybrid Fighter** | 🧟 | Does everything (move/melee/ranged/guard) but prefers melee. Flexible: melee, or back off and shoot, or guard; makes distance when hurt and cornered. |
+| 0–1 | no effect (normal targeting) | ×1 |
+| 2 | about 60% | ×1.8 |
+| 3+ | about 90% | ×3.5 |
 
-Rules shared by all styles:
+**Who reacts**
 
-- **Lethal priority:** a plan that could finish you off gets a large bonus that beats any style preference. This prevents the player from winning by cornering enemies.
-- **Repeated melee penalty:** each melee beyond the first at the same square costs score, so enemies don't swing several times at a square you will have left. (This was a recurring complaint at higher AP.)
-- **Sniper can't shoot your square**, so it avoids ending on it.
-- **Outnumbering (not a must):** a melee style (Chaser, Hybrid) gets a small score bonus (`GANG_BONUS`, 0.4 per extra enemy, up to 2) for striking the same square on the same step as another enemy's committed melee, and a few "join that strike" candidate plans are generated, so 2-vs-1 and 3-vs-1 clashes against you happen more often. In a 40-round test the share of rounds with such a gang-up rose from about 50% to about 78%.
-- **Long moves:** the plan generators pick any square within the unit's remaining AP (cost = squares travelled), usually the one closest to the target half the time, so enemies close in with one action like a player can.
-- **Guard charge in the AI:** each simulated run where a guard really blocks earns a score bonus (Chaser 0.5, Hybrid 0.6, Sniper 0.9), and 60 guard variants of the best-looking plans are tested so guards are chosen on purpose. A sniper with a player in its face prefers to move away first, then chooses guard or melee. Extra guards in one plan are penalised slightly (the charge caps at +1).
-- **Heat (anti-camping):** every ranged shot a character fires adds 1 heat to it; moving removes heat equal to the AP spent on the move (no instant reset, so shuffling one square at a time barely helps). From **2 heat** shooter-minded enemies (Ranged Sniper; a Hybrid Fighter on a weighted coin flip each round: ~10% shooter-minded with a player on its own square, ~40% when one is adjacent, ~70% when farther away) aim at that character more often and value hurting it more; from **3 heat** much more strongly (`heatTarget`, `heatWeight`). Melee-minded enemies (Chasers, and the Hybrid in melee mode) ignore heat: distance decides for them. The character card shows `🎯견제 n`. Actions themselves never change with map size; heat is the only answer to standing still and shooting.
+- **Reacts:** Ranged Sniper (always); Hybrid Fighter only in shooter mode.
+- **Ignores heat:** Chaser, and the Hybrid in melee mode. Distance decides for them.
+
+**Notes**
+
+- Standing still and shooting is allowed. Repeating it is what gets the enemies to react.
+- The effect always lands from the **next round**, because enemy plans are made before yours.
 
 Known weaknesses: enemies never plan around clash outcomes beyond a coin flip, and push destinations are random, not tactical.
 
@@ -179,16 +293,17 @@ Known weaknesses: enemies never plan around clash outcomes beyond a coin flip, a
 
 The game is **visual first**: there are no plan-list text panels and no per-step action text. Everything you need is on the board.
 
-- **Layout:** three columns. **Your party on the left**, the **board in the middle** (the biggest square that fits; animation and text sizes scale with it) and the **enemies on the right**. The **action buttons sit in a bar at the bottom** (Move, Melee, Ranged, Guard, **👁 All steps**, Undo, Clear, **Fight!**; buttons the remaining AP can't pay for are disabled).
-- **Unit cards** group each unit's **HP and AP together**: name, HP bar, HP number and AP dots. Filled dots are AP still unplanned; an enemy's dots show what its revealed plan spends. Click any card (or the character on the map) to pick it; the picked card is highlighted. On narrow screens the columns move above and below the board.
+- **Layout:** three columns. **Your party on the left**, the **board in the middle** (the biggest square that fits; animation and text sizes scale with it) and the **enemies on the right**. The **action buttons sit in a bar at the bottom** (이동 Move, 근접 Melee, 원거리 Ranged, 방어 Guard, **👁 전체 경로**, 되돌리기, 초기화, **전투!**; buttons the remaining AP can't pay for are disabled).
+- **Unit cards** group each unit's **HP and AP together**: name, HP bar, HP number and AP dots. Filled dots are AP still unplanned; an enemy's dots show what its revealed plan spends. A player card also shows `🎯견제 n` when that character has heat (§4.5). Click any card (or the character on the map) to pick it; the picked card is highlighted. On narrow screens the columns move above and below the board.
 - **Board:** icons (real tokens first, then ghosts) sit on **fixed positions that depend only on how many allies and enemies are on the square**, never on badges: allies left of the centre, enemies right, each team a column whose spacing grows with the tallest badge column (so badges don't pile onto each other) but never beyond keeping the icons inside the square, centred on the square's true centre (a lone side is centred; 1 vs 1 is a pair; **2 vs 2 is an exact 2×2 grid**; 1 vs 3 and 3 vs 1 are a single icon facing a column of three). At most 4 + 4 = 8 icons, because the cap of 4 holds both now and at the end of the round. Badges are **overlays** around the icons and are allowed to overflow the square; they never move an icon. The square's name label (A1, B2…) is an overlay too. Plans are drawn like this:
   - **Move → ghost token** where the unit will end up, a faded copy of its icon with a dashed ring, plus a **`n👣` badge = the step it arrives**. No path is drawn. Only the **final destination** is shown all the time; **earlier stops** (fainter, numbered) appear for focused units.
-  - **Ranged → a thin, dashed, translucent arc bending upward like a parabola** (a symbol for "shot through the air", not always an arrow; it also keeps the line from covering the character at the landing square; never heavy, even when brightened) from the **centre of the shooter's icon** (its real token, or the ghost for the stop it fires from; it starts just outside the icon) to the **centre of the icon of the opponent expected on the target square at that step** (or the square centre if nobody is expected). It ends in an arrowhead and a **crosshair ring centred on that icon**; landing squares get a faint red tint. The shot's step badge (`n🏹`) is **not** drawn on the line: it sits in the shooter's own **badge column** like every other action. A line **brightens** when its shooter, the line itself or its landing square is focused or hovered. Lines never block clicks. A stop that fires a shot always shows its ghost, so every line starts at a visible icon.
+  - **Ranged → a thin, dashed, translucent arc bending upward like a parabola** (a symbol for "shot through the air", not always an arrow; it also keeps the line from covering the character at the landing square; never heavy, even when brightened) from the **centre of the shooter's icon** (its real token, or the ghost for the stop it fires from; it starts just outside the icon) to the **centre of the icon of the opponent expected on the target square at that step** (or the square centre if nobody is expected). It ends in an arrowhead and a **crosshair ring centred on that icon**; landing squares get a faint red tint. The shot's step badge (`n🏹`) also sits in the shooter's own **badge column** like every other action, and a **numbered pill on the middle of the arc** shows which step the shot is. Several shots by one unit at the same square **fan out**: each later step bends higher, so every shot stays a separate arc with its own number and you can tell which step goes where. A line **brightens** when its shooter, the line itself or its landing square is focused or hovered. Lines never block clicks. A stop that fires a shot always shows its ghost, so every line starts at a visible icon.
   - **Badge columns (move arrival `n👣`, melee `n⚔️`, guard `n🛡️`, ranged `n🏹`):** one badge style for everything (coloured pill, step number, then icon), attached **beside the unit's icon**: a column on the **left of allies** and on the **right of enemies**, stacked **top to bottom in turn order**. They sit by its ghost token, or by its real token when it acts before moving. A stop that carries an action always shows its ghost, even an earlier one. **Cap warning:** if more units are planned to arrive at a square on one step than it has room for (cap 4), those arriving ghosts get a **red dashed outline** with a glow (the arrivals compete for the free places in a random order, so any of them may be the one that is blocked).
-  - **Focus and selection:** hovering a character (token, ghost or card) shows its full route while hovered. **Clicking** any character (yours or an enemy's, on its card, token or ghost) **picks** it: its route and highlight stay until you click it again or pick someone else, and only one character is picked at a time. Picking one of your characters also makes it the one you are ordering; picking an enemy leaves your ordering character as it was (it keeps a faint border), so you can inspect an enemy and still give orders. Nothing is picked automatically except your ordering character at the start of a round. The **👁 All steps** button (or the **Shift** key, a toggle) shows every intermediate ghost of every unit.
+  - **Focus and selection:** hovering a character (token, ghost or card) shows its full route while hovered. **Clicking** any character (yours or an enemy's, on its card, token or ghost) **picks** it: its route and highlight stay until you click it again or pick someone else, and only one character is picked at a time. Picking one of your characters also makes it the one you are ordering; picking an enemy leaves your ordering character as it was (it keeps a faint border), so you can inspect an enemy and still give orders. Nothing is picked automatically except your ordering character at the start of a round. The **👁 전체 경로 (All steps)** button (or the **Shift** key, a toggle) shows every intermediate ghost of every unit.
   - Hover a ranged target while planning to see the yellow track.
 - **Below the first screen:** a collapsible **Battle log** and the **Rules** section.
-- **Tuning** (collapsed at the top): AP, Your HP, Enemy HP, Damage, with Apply/Reset. Settings travel in the page address (e.g. `?ap=4&hp=8`). Permanent defaults live in the `VERSIONS` table in the script.
+- **Tuning** (⚙ 조정, collapsed at the top): stage links 3×3 / 4×4 / 5×5, AP, 아군 HP, 근접 피해, 원거리 피해, with 적용/초기화. Settings travel in the page address (e.g. `?n=4&ap=3&hp=8`). Permanent defaults live in the `VERSIONS` table (AP, player HP, melee and ranged damage per board size) and `ENEMY_HP` (per enemy type) in the script.
+- **Screens:** main menu, stage/round banners and result screens (see Game flow in §2) are full-screen overlays above the board. The right-click context menu is blocked during the whole battle, so the last right-click of a clash can't open the browser menu.
 
 ### Animations
 
@@ -207,7 +322,7 @@ The game is **visual first**: there are no plan-list text panels and no per-step
 
 - Players have **8 HP**; enemies 10 / 8 / 6 (Chaser / Hybrid / Sniper). Melee hits for 3, ranged for 2. You are usually outnumbered (1 vs 2, 2 vs 3, 3 vs 4–5); enemy count and HP are the main knobs.
 - **AP follows the stage:** 3×3 → 3 AP, 4×4 → 3 AP, 5×5 → 4 AP.
-- Ranged reach is `AP` squares (cost = distance, same as a move), so a shot always reaches at least as far as you can walk.
+- Ranged reach is `AP − 1` squares (cost is 1 + distance).
 - Losing a **double clash** costs 6 HP in total (two hits, taken by whichever of your clashing characters the enemies pick); winning it costs each enemy 3 of their HP. It is a big gamble for the player. Tune with HP, damage and prompt ranges.
 - Higher AP lengthens plans and made repeated enemy melee more common until the repeat penalty was added.
 
@@ -219,10 +334,12 @@ The game is **visual first**: there are no plan-list text panels and no per-step
 - **Plan readability (built; user feedback: better, but needs more improvement).** Ghost tokens for moves, thin lines for ranged shots, focus/pin/toggle for the full route (§5). Still on the shelf: a **step scrubber** (a 1–N control showing where everyone stands after each step) and a **plan strip on each card**. Add them only if this isn't enough on 5×5.
 - **Clash pressure (planned):** a timer / click window so that not pressing in time counts as one failure.
 - **Smarter push destinations** (and AI that plans around knock-back and clash outcomes).
+- **Stage 1 tutorial (planned, not designed yet):** a short guided intro at the start of the 3×3 stage. Content and format are still to be decided.
+- **Guard with more action (open):** ideas so far: a chance-based **parry** that returns damage when a guard blocks, or a small input/timing element. Not decided (§9).
 - **Optional melee range (planned):** currently melee hits only your own square. Making melee reach adjacent squares would change clash, target choice and the AI, so it needs its own design pass.
 
 ### Scaling the battle
-The long-term scale is up to **9 characters** on one map. Board size is chosen **per encounter by total unit count** (aiming for about 2.3–3.6 squares per unit):
+The game currently has **three fixed stages** (3×3 with 1 vs 2, 4×4 with 2 vs 3, 5×5 with 3 vs 4–5). A longer-term idea is up to **9 characters** on one map, with the board size chosen **per encounter by total unit count** (aiming for about 2.3–3.6 squares per unit). This is not built; the table is only the sizing guideline:
 
 | Total units | Board |
 |---|---|
@@ -230,14 +347,14 @@ The long-term scale is up to **9 characters** on one map. Board size is chosen *
 | 5–6 | 4×4 |
 | 7–9 | **5×5 (maximum)** |
 
-Party size (1, 2, or 3 player characters) is a separate encounter setting that follows progression, e.g. 1 vs 2 on 3×3, 2 vs 3 on 4×4, 3 vs 4 on 5×5.
+Party size (1, 2, or 3 player characters) follows the stage, e.g. 1 vs 2 on 3×3, 2 vs 3 on 4×4, 3 vs 4–5 on 5×5.
 
 Things that will need work for larger scale:
 - Spawn layouts for each side (multiple columns).
 - Enemy AI cost grows with units and squares; planning needs a lighter version.
 - Readability of many tokens and badges per square.
-- Ranged reach versus board size (raise AP or change the distance cost).
-- 4×4 and 5×5 are implemented (switch in the Tuning menu). Board sizes above 5 are not supported (square labels run A–E).
+- Ranged reach versus board size: actions must stay identical on every map, so reach can only be tuned through AP, the distance cost or the heat system, never with a per-map cap.
+- Board sizes above 5 are not supported (square labels run A–E).
 
 ### Multiple player characters
 Implemented first pass: click a unit card (or a character on the map) to select who you are ordering; the plan moves on to the next character when one runs out of AP; each character has its own colour. Enemies pick targets among the whole party.
@@ -257,17 +374,19 @@ Open questions:
 
 - Single file `index.html`, vanilla HTML/CSS/JS, no build step. `snake.html` is the earlier prototype.
 - `simulateStep(state, plans, i, clashFn)` resolves one step and is shared by the AI look-ahead and the real battle. `simulate` loops it. The battle plays steps one at a time so a clash can be decided by the player's clicks: it first runs a preview of the step (moves, clash detection), plays the move animation, runs the clash minigame if needed, then runs the real step with the outcome.
-- Constants and defaults: `VERSIONS` table (AP, HP, enemy HP, damage per board size), `ENCOUNTERS` / `enemyStyles(N)` (who fights on each map), `UNITS[k].clash` (prompt range), `CLASH_MAX_FAILS`, `CAP` (units per square), `CLASH_SHARE_PCT` (losers landing together), and for the AI `STYLE_AI` (self-HP weight and guard-charge value per style), `GUARD_VARIANTS`, `GANG_BONUS`.
-- Plan display: `drawPlans()` redraws the ghosts, badge columns, icon positions, cap warnings and the SVG firing arcs from the current plans; `render()` rebuilds the squares and calls it. Focus state is `hoverU`, `picked`, `hoverCell`, `hoverLine` and `showAll`. `S[k]` carries `hp`, `pos`, `g` (guard up), `bonus` (guard-charge AP this round) and `earn` (charge earned this round).
+- Constants and defaults: `VERSIONS` table (AP, player HP, `DMG` melee and `RDMG` ranged damage per board size), `ENEMY_HP` (10 / 8 / 6 per type) with `maxHpOf(k)`, `ENCOUNTERS` / `enemyStyles(N)` (who fights on each map), `UNITS[k].clash` (prompt range), `CLASH_MAX_FAILS`, `CAP` (units per square), `CLASH_SHARE_PCT` (losers landing together), and for the AI `STYLE_AI` (self-HP weight and guard-charge value per style), `GUARD_VARIANTS`, `GANG_BONUS`, `heatTarget` / `heatWeight`.
+- Distances: `dist` (Chebyshev: ranged, adjacency, knock-back), `mdist` (Manhattan: movement cost and range), `track` / `mtrack` (the squares passed through by a shot / a move).
+- Flow: `N`, `AP` and the damage values are set per stage by `setStage(n)` (stage n uses an (n+2)×(n+2) board); `startStage(n)` builds the board and starts a match; `banner()` shows the stage/round banners; `showResult(won)` shows the end-of-match screen; `showMenu()` returns to the main menu.
+- Plan display: `drawPlans()` redraws the ghosts, badge columns, icon positions, cap warnings and the SVG firing arcs from the current plans; `render()` rebuilds the squares and calls it. Focus state is `hoverU`, `picked`, `hoverCell`, `hoverLine` and `showAll`. `S[k]` carries `hp`, `pos`, `g` (guard up), `bonus` (guard-charge AP this round), `earn` (charge earned this round) and `heat` (§4.5).
 - Hosting: GitHub Pages from `main`, root. Repository: `jkj1362/joseon-duel`.
 
 ---
 
 ## 9. Open design questions
 
-1. **Guard strength.** Should guard block all hits in its step instead of one? Currently two simultaneous hits mean one still lands. The guard charge (+1 AP next round) is the current reward for a good read; other ideas (riposte damage, an extra allowed miss in a clash) are parked.
+1. **Guard strength and action.** Should guard block all hits in its step instead of one (it currently blocks the heaviest one)? The guard charge (+1 AP next round) is the current reward for a good read. Wanted: more *action* in guarding, e.g. a **chance-based parry** that sends damage back, or an input element; still undecided. Other ideas (an extra allowed miss in a clash) are parked.
 2. **Clash fairness.** Each player character now clashes separately with an equal share of the enemies. Open: should allies standing in the same square give any extra help (fewer prompts, a higher miss limit) beyond splitting the enemies?
-3. **Ranged versus melee balance.** Ranged can't hit your own square, which makes melee the counter to a sniper in your face; does that hold at 4 AP and on larger boards?
+3. **Ranged versus melee balance.** Ranged can't hit your own square, which makes melee the counter to a sniper in your face; does that hold at 3–4 AP and on larger boards? Ranged costs `1 + distance`, so a 3-AP unit shoots once per round at range 2 or less; the heat system is the answer to standing still and shooting.
 4. **Difficulty curve** across party sizes and board tiers.
 
 ---
@@ -277,7 +396,7 @@ Open questions:
 | Idea | Outcome |
 |---|---|
 | Treat AP as time (an action of cost 2 takes two ticks) | Tried, **reverted** — unintuitive. |
-| Merge melee and ranged into one "attack" | Rejected; kept separate (melee 1 AP own square, ranged 1+ AP). |
+| Merge melee and ranged into one "attack" | Rejected; kept separate (melee 1 AP own square, ranged 2+ AP). |
 | Show enemy **targets only** instead of full plans | Tried, **reverted** — hiding movement turns the game into guessing, and a sniper could run away indefinitely. With full reveal the player can see and cut off its retreat. |
 | "Engaged units can't be shot at" | Tried and **removed** — shots are locked at planning; only "can't target your own square" remains. |
 | Melee clash depends on chosen target | Tried, **reverted** — clash takes priority over target choice. |
@@ -286,3 +405,12 @@ Open questions:
 | Plan overlay with path arrows for every unit, ghost tokens and focus-only highlighting | Tried, **reverted** — far harder to read: all paths at once crossed each other and fading non-focused plans hid information needed for timing. Replaced by ghost tokens for moves, thin lines for ranged shots, numbered melee/guard badges and hover/click focus (§5). |
 | Showing an enemy already moved (preview of its end position) instead of ghosts | Discussed, **not chosen** — mid-round positions matter because attacks resolve at their own step. |
 | 4×4 board | Built, briefly closed, then **re-opened** with 2 vs 3 (and 5×5 with 3 vs 4–5). |
+| Three stages, main menu, result screens, Korean UI | Built. 3×3 → 4×4 → 5×5; the game is named 예측 턴제 전투. |
+| Ranged cost `1 + distance` vs `distance` | `distance` (1+) was tried: a shot reached the whole board and could be spammed. **Returned to `1 + distance` (2+).** |
+| 5×5 AP 3 vs 4 | 3 was tried (too tight on 5×5), **returned to 4**. AP is 3 / 3 / 4. |
+| Move range as a diamond (diagonal step = 2) | **Adopted**: free movement made the game too easy; ranged keeps square (Chebyshev) range, knock-back stays 8-neighbour. |
+| Melee buff (damage 3, ranged 2; enemy HP 10 / 8 / 6) | **Adopted** instead of nerfing ranged reach. Players keep 8 HP. |
+| Per-round limit on how often one action can be used | **Rejected** — "too strange". |
+| Per-map cap on ranged distance | **Rejected** — every action must work identically on every map. |
+| Heat (aggro) against standing still and shooting | **Adopted** (§4.5); decays by the AP spent moving instead of resetting, to avoid abuse. |
+| Chaser closing-in rule (−0.8 for not moving first) | **Added** after Chasers were seen standing in guard instead of chasing. |
