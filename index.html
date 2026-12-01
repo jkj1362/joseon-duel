@@ -19,6 +19,8 @@
   #vbar a.on { border-color:var(--ok); color:var(--ok); font-weight:700; }
   #vbar input { width:46px; background:var(--panel); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:3px 4px; }
   #vbar button { padding:3px 10px; }
+  #vbar .tcls { display:inline-flex; gap:4px; align-items:center; border-left:1px solid var(--line); padding-left:8px; }
+  #vbar .tcls input { width:38px; }
   /* Left column = your party (HP + AP together), right column = the enemies. Each unit's HP and AP sit in one card. */
   #arena { flex:1; min-height:0; display:flex; gap:12px; align-items:stretch; }
   .col { flex:0 0 clamp(150px, 19vw, 230px); display:flex; flex-direction:column; justify-content:center; gap:8px; overflow:auto; }
@@ -74,12 +76,6 @@
   .abs.L { right:calc(100% - .12em); align-items:flex-end; } .abs.R { left:calc(100% - .12em); align-items:flex-start; }
   .ab { font-style:normal; font-size:max(10px, .55em); line-height:1; font-weight:800; background:var(--c); color:#10131a; border-radius:7px; padding:1px 4px; }
   .gm { position:absolute; left:0; right:0; bottom:3%; text-align:center; font-size:.5em; color:var(--dim); }
-  /* guard success: a blue clash burst over a shaking shield */
-  .fx-guard { position:absolute; width:0; height:0; z-index:6; }
-  .fx-guard .gs { position:absolute; left:0; top:0; font-size:calc(46px * var(--u)); line-height:1; transform:translate(-50%,-50%); animation:gshake .09s linear 8; }
-  .fx-guard .gb { position:absolute; left:calc(10px * var(--u)); top:calc(6px * var(--u)); font-size:calc(38px * var(--u)); line-height:1; transform:translate(-50%,-50%); filter:hue-rotate(185deg) saturate(1.8) brightness(1.15); animation:gpop .7s ease-out forwards; }
-  @keyframes gshake { 0% { transform:translate(-50%,-50%) rotate(-9deg); } 50% { transform:translate(-44%,-50%) rotate(9deg); } 100% { transform:translate(-50%,-50%) rotate(-9deg); } }
-  @keyframes gpop { 0% { transform:translate(-50%,-50%) scale(.2); opacity:0; } 30% { transform:translate(-50%,-50%) scale(1.25); opacity:1; } 100% { transform:translate(-50%,-50%) scale(1); opacity:.15; } }
   .cell.tgt { box-shadow:inset 0 0 0 2px rgba(255,92,108,.38); }
   #plabels { position:absolute; inset:0; pointer-events:none; z-index:4; font-size:calc(var(--cell) * .19); }
   #plabels .ab { position:absolute; }
@@ -88,6 +84,7 @@
   .tok.sel .ic { outline:3px solid var(--c); outline-offset:2px; border-radius:50%; }
   .ic .cmk { position:absolute; left:-24%; top:-14%; font-size:.5em; font-style:normal; filter:drop-shadow(0 0 2px #000); }
   .ic .shield { position:absolute; right:-22%; bottom:-8%; font-size:.55em; font-style:normal; }
+  .se .ic .shield { right:auto; left:-22%; }   /* information sits on the side facing the opponents: allies' on their right, enemies' on their left */
   /* Attack animations scale with the board (--u = cell size / 110px). */
   .fx-swing { position:absolute; width:0; height:0; }
   .fx-swing svg { position:absolute; width:calc(22px * var(--u)); height:calc(36px * var(--u)); left:calc(-11px * var(--u)); top:calc(-58px * var(--u)); filter:drop-shadow(0 0 5px var(--c)); overflow:visible; }
@@ -95,8 +92,8 @@
                    border:calc(5px * var(--u)) solid transparent; border-top-color:var(--c); opacity:.7; filter:blur(.6px); }
   .fx-bow { position:absolute; width:0; height:0; }
   .fx-bow svg { position:absolute; width:calc(40px * var(--u)); height:calc(40px * var(--u)); left:calc(-20px * var(--u)); top:calc(-20px * var(--u)); overflow:visible; filter:drop-shadow(0 0 4px var(--c)); }
-  .fx-arrow { position:absolute; left:calc(-16px * var(--u)); top:calc(-2px * var(--u)); width:calc(32px * var(--u)); height:calc(4px * var(--u)); background:var(--c); border-radius:2px; opacity:0; box-shadow:0 0 6px var(--c); }
-  .fx-arrow::after { content:''; position:absolute; right:calc(-7px * var(--u)); top:calc(-5px * var(--u)); border-left:calc(10px * var(--u)) solid var(--c); border-top:calc(7px * var(--u)) solid transparent; border-bottom:calc(7px * var(--u)) solid transparent; }
+  .fx-arrow { position:absolute; width:0; height:0; opacity:0; }
+  .fx-arrow svg { position:absolute; width:calc(44px * var(--u)); height:calc(14px * var(--u)); left:calc(-22px * var(--u)); top:calc(-7px * var(--u)); overflow:visible; filter:drop-shadow(0 0 3px var(--c)); }
   .fx-spark { position:absolute; font-size:calc(40px * var(--u)); transform:translate(-50%,-50%); animation:spark .6s ease-out forwards; }
   @keyframes spark { 0%{transform:translate(-50%,-50%) scale(.2);opacity:0} 30%{transform:translate(-50%,-50%) scale(1.3);opacity:1} 100%{transform:translate(-50%,-50%) scale(1);opacity:0} }
   /* Sword clash: the board dims, the clashing square is magnified, and the click prompts float above it. */
@@ -116,6 +113,8 @@
   .zrow .ci { width:var(--w); padding:4px 0; border:2px solid var(--line); border-radius:9px; background:var(--panel); display:flex; flex-direction:column; align-items:center; gap:3px; }
   .zrow .ci .ic { font-size:calc(var(--w) * .5); line-height:1; }
   .zrow .ci svg { width:calc(var(--w) * .38); height:auto; }
+  .zrow .ctimer { width:min(60%, 280px); height:6px; margin:2px auto; background:#0007; border-radius:4px; overflow:hidden; }
+  .zrow .ctimer i { display:block; height:100%; width:100%; transform-origin:left; background:var(--trk); }
   .zrow .ci.cur { border-color:var(--trk); transform:translateY(-4px); box-shadow:0 4px 12px #0008; }
   .zrow .ci.ok { border-color:var(--ok); background:#1f3a2a; }
   .zrow .ci.bad { border-color:#ff5c6c; background:#4a2229; }
@@ -202,17 +201,17 @@
 <details>
   <summary>규칙 (구현 기준)</summary>
   <ul>
-    <li>스테이지는 3개입니다. 1단계 3×3, 2단계 4×4, 3단계 5×5. 3단계를 클리어하면 게임이 끝납니다. 아군(<span class="v-np"></span>명, 각 HP <span class="v-hp"></span>)이 적 <span class="v-ne"></span>명(HP는 종류별: 근접 추격자 10, 만능 전사 8, 원거리 저격수 6)과 싸웁니다. 적을 모두 쓰러뜨리면 승리, 아군이 모두 쓰러지면 패배입니다. 아래 바에서(또는 지도에서 클릭해) 캐릭터를 골라 행동을 계획하세요.</li>
+    <li>스테이지는 3개입니다. 1단계 3×3, 2단계 4×4, 3단계 5×5. 3단계를 클리어하면 게임이 끝납니다. 아군(<span class="v-np"></span>명)이 적 <span class="v-ne"></span>명과 싸웁니다. 능력치는 클래스별입니다(아군과 적이 같은 표를 씁니다): <span class="v-cls"></span>. 아군은 1번 하이브리드, 2번 원거리형, 3번 근접형이고, 적은 근접 추격자=근접형, 만능 전사=하이브리드, 원거리 저격수=원거리형입니다. 적을 모두 쓰러뜨리면 승리, 아군이 모두 쓰러지면 패배입니다. 아래 바에서(또는 지도에서 클릭해) 캐릭터를 골라 행동을 계획하세요.</li>
     <li>매 라운드 모두가 AP <span class="v-ap"></span>만큼 행동을 계획합니다(3×3: 3, 4×4: 3, 5×5: 4). 적이 먼저 계획하고 그 계획이 지도에 공개됩니다. 번호가 붙은 반투명 말은 도착할 위치(이전 경유지는 유닛에 마우스를 올리거나, 지금 지시 중인 캐릭터이거나, 👁 전체 경로/Shift를 켰을 때 표시), 얇은 점선 호는 원거리 사격(번호 포함), 유닛 아이콘 옆의 작은 배지는 행동(👣 도착, ⚔️ 근접, 🛡️ 방어)과 순서입니다(아군은 왼쪽, 적은 오른쪽, 위에서 아래로 순서대로). 카드를 클릭하면 강조가 유지됩니다.</li>
     <li>전투는 단계별로 진행됩니다. 모든 유닛의 1번째 행동이 동시에 실행되고, 이어서 2번째 행동... 한 단계 안에서는 방어 → 이동 → 공격 순입니다.</li>
     <li>이동: 상하좌우 1칸당 AP 1(대각선 한 칸은 2), 남은 AP 한도 내에서 한 번에 멀리 — 갈 수 있는 범위는 마름모 모양입니다. 각 칸에 비용이 표시됩니다. 방어: AP 1, 그 단계에 맞는 공격 1회를 막습니다. <b>방어 충전:</b> 실제로 공격을 막으면 다음 라운드에만 AP +1(금색 점, 깜빡임 — 안 쓰면 사라짐). 최대 +1이며 반복 획득이 가능합니다.</li>
-    <li>근접: AP 1, 자신의 칸에 있는 적을 공격합니다.</li>
+    <li>근접: AP 1, 자신의 칸에 있는 적을 공격합니다. 근접형은 충돌을 일으키는 클래스라 원거리 공격이 없습니다.</li>
     <li>원거리: AP 1+n (n = 목표까지 거리, 대각선도 1칸). 자기 칸은 목표로 삼을 수 없어 최소 2 AP이며, AP <span class="v-ap"></span>로는 최대 <span class="v-reach"></span>칸 거리까지 쏠 수 있습니다. 계획 시점의 위치를 기준으로 비용이 계산되고, 쏘는 순간 그 칸에 있는 적에게 맞습니다. 사격은 계획 때 고정됩니다.</li>
     <li>모두 한 칸을 공유할 수 있지만, 한 칸에는 최대 4명까지입니다. 가득 찬 칸에 들어가려 하면 막혀서 제자리에 남고, 마지막 자리를 두고 경쟁하면 무작위로 한 명이 들어갑니다.</li>
-    <li>같은 단계에 같은 칸에서 서로 근접 공격하면 칼싸움(충돌)이 벌어집니다. 큰 쪽이 작은 쪽에 균등 분할되어 각각 하나의 충돌이 됩니다. 칸이 확대되고 위에 클릭 프롬프트가 나타납니다(적 한 명당 3~6개 합산). ⚔️는 좌클릭, 🛡️는 우클릭. 두 번 틀리면 그 충돌에서 집니다. 이기면 아군 한 명당 한 번씩 적이 피해를 입고 밀려납니다. 지면 적 한 명마다 아군 중 무작위 한 명을 공격하고, 진 쪽만 인접 칸으로 밀려납니다(이긴 쪽은 칸 유지).</li>
+    <li>같은 단계에 같은 칸에서 서로 근접 공격하면 칼싸움(충돌)이 벌어집니다. 큰 쪽이 작은 쪽에 균등 분할되어 각각 하나의 충돌이 됩니다. 칸이 확대되고 위에 클릭 프롬프트가 나타납니다(적 한 명당 3~6개 합산). ⚔️는 좌클릭, 🛡️는 우클릭이며, 칸마다 1초 안에 눌러야 합니다(시간 초과도 틀린 것으로 칩니다). 두 번 틀리면 그 충돌에서 집니다. 이기면 아군 한 명당 한 번씩 적이 피해를 입고 밀려납니다. 지면 적 한 명마다 아군 중 무작위 한 명을 공격하고, 진 쪽만 인접 칸으로 밀려납니다(이긴 쪽은 칸 유지).</li>
     <li>근접 피해를 입은 유닛은 무작위 인접 칸으로 밀려납니다(완전히 막은 경우 제외).</li>
     <li>적은 서로 다르게 싸웁니다. <b>근접 추격자</b>: 목표를 쫓으며 근접·방어만 사용. <b>원거리 저격수</b>: 거리를 유지하며 사격, 가까워지면 먼저 물러난 뒤 방어나 근접. <b>만능 전사</b>(4×4 이상): 모든 행동을 쓰되 근접을 선호. 3×3은 추격자+저격수, 4×4는 추격자+만능 전사+저격수, 5×5는 저격수 1명 + 추격자/만능 전사 3~4명(항상 섞임)입니다.</li>
-    <li>공격은 한 유닛만 맞춥니다. 목표 칸에 적이 여럿이면 계획할 때 누구를 칠지 고릅니다. 피해량은 근접 <span class="v-dmg"></span>, 원거리 <span class="v-rdmg"></span>이며(방어는 가장 센 한 방을 막습니다) 적끼리는 서로 해치지 않습니다.</li>
+    <li>공격은 한 유닛만 맞춥니다. 목표 칸에 적이 여럿이면 계획할 때 누구를 칠지 고릅니다. 피해량은 클래스별 근접·원거리 값이며(카드에 ⚔️/🏹로 표시, 방어는 가장 센 한 방을 막습니다) 적끼리는 서로 해치지 않습니다.</li>
   </ul>
 </details>
 </div>
@@ -220,12 +219,22 @@
 <script>
 // ---- Versions: edit the numbers here to tune each board size (or override from the Tuning menu) ----
 const VERSIONS = {
-  3: { AP:3, HP_P:8, DMG:3, RDMG:2 },   // stage 1: 3×3 → 3 AP   (DMG = melee damage, RDMG = ranged damage)
-  4: { AP:3, HP_P:8, DMG:3, RDMG:2 },   // stage 2: 4×4 → 3 AP
-  5: { AP:4, HP_P:8, DMG:3, RDMG:2 },   // stage 3: 5×5 → 4 AP
+  3: { AP:3 },   // stage 1: 3×3 → 3 AP
+  4: { AP:3 },   // stage 2: 4×4 → 3 AP
+  5: { AP:4 },   // stage 3: 5×5 → 4 AP
 };
+// ---- Classes: one stat table shared by allies and enemies (edit here, or override from the Tuning menu).
+// hp = max HP, dmg = melee damage, rdmg = ranged damage (0 = this class cannot shoot). A guard blocks the heaviest hit.
+const CLASS_KEYS = ['melee', 'ranged', 'hybrid'];
+const CLASS_DEF = {
+  melee:  { label:'근접형',   hp:10, dmg:3, rdmg:0 },   // Melee Chaser / 3rd ally: exists to cause clashes, never shoots
+  ranged: { label:'원거리형', hp:6,  dmg:1, rdmg:3 },   // Ranged Sniper / 2nd ally
+  hybrid: { label:'하이브리드', hp:8, dmg:2, rdmg:2 },   // Hybrid Fighter / 1st ally
+};
+let CLASSES = JSON.parse(JSON.stringify(CLASS_DEF));
+const CLASS_OF_STYLE = { brawler:'melee', sniper:'ranged', hybrid:'hybrid' };
 // Who fights on each map: party size, and the enemy line-up (drawn fresh each game).
-const ENCOUNTERS = { 3: { players:1 }, 4: { players:2 }, 5: { players:3 } };
+const ENCOUNTERS = { 3: { players:1, party:['hybrid'] }, 4: { players:2, party:['hybrid', 'ranged'] }, 5: { players:3, party:['hybrid', 'ranged', 'melee'] } };
 // 3x3: Melee Chaser + Ranged Sniper. 4x4: Melee Chaser + Hybrid Fighter + Ranged Sniper.
 // 5x5: one Sniper plus 3 or 4 Melee Chasers / Hybrid Fighters (random mix, never all the same type).
 function enemyStyles(n){
@@ -238,27 +247,31 @@ function enemyStyles(n){
 const Q = new URLSearchParams(location.search);
 const QN = [3,4,5].includes(+Q.get('n')) ? +Q.get('n') : 0;     // ?n=3|4|5 jumps straight into that stage (testing)
 const num = (key, d) => +Q.get(key) > 0 ? Math.floor(+Q.get(key)) : d;
-let N = 3, CFG = VERSIONS[3], AP = 3, HP_P = 8, DMG = 3, RDMG = 2;   // set per stage by setStage()
+const numz = (key, d) => Q.has(key) && +Q.get(key) >= 0 ? Math.floor(+Q.get(key)) : d;   // like num() but 0 is allowed
+let N = 3, CFG = VERSIONS[3], AP = 3;   // set per stage by setStage()
 let stage = 1;
 const ICON = { move:'👣', melee:'⚔️', ranged:'🏹', guard:'🛡️', cmd:'📢' };
 const CLASH_MAX_FAILS = 2;   // this many wrong clicks in one clash = you lose it
+const CLASH_TIME = 1000;     // ms allowed for each prompt; letting it run out counts as a wrong click
 // Units are rebuilt every game: players p1..p3, enemies e1..e5. Enemy `clash` = how many click prompts a clash against it has (min..max);
 // bosses / special enemies can use bigger ranges, e.g. {min:6, max:10}.
 const PLAYER_TOK = ['🧑','🥷','🧙'], ENEMY_TOK = ['👾','👹','🧟','👻','🐺'];
-// Enemy HP by type: melee chasers are tough, snipers are fragile.
-const ENEMY_HP = { brawler:10, hybrid:8, sniper:6 };
-const maxHpOf = k => isPlayer(k) ? HP_P : ENEMY_HP[UNITS[k].style];
+// Per-unit stats come from the unit's class (CLASSES).
+const classOf = k => CLASSES[UNITS[k].cls];
+const maxHpOf = k => classOf(k).hp;
+const dmgOf = (k, t) => t === 'melee' ? classOf(k).dmg : classOf(k).rdmg;   // t = 'melee' | 'ranged'
+const canShoot = k => classOf(k).rdmg > 0;
 const STYLE_LABEL = { brawler:'근접 추격자', hybrid:'만능 전사', sniper:'원거리 저격수' };
 const PCOL = ['#4aa3ff','#2dd4bf','#a3e635'], ECOL = ['#ff5c6c','#ffa24a','#f472b6','#e9d758','#c08457'];
 let UNITS = {}, COL = {}, ALL = [], PLAYERS = [], ENEMIES = [];
 const isPlayer = k => k[0]==='p', isEnemy = k => k[0]==='e';
-function buildUnits(np, styles){
+function buildUnits(np, styles, party){
   const ne = styles.length;
   UNITS = {}; COL = {};
   PLAYERS = [...Array(np).keys()].map(i => 'p' + (i+1));
   ENEMIES = [...Array(ne).keys()].map(i => 'e' + (i+1));
-  PLAYERS.forEach((k, i) => { UNITS[k] = { name: np===1 ? '당신' : '아군 ' + (i+1), tok:PLAYER_TOK[i] }; COL[k] = PCOL[i]; });
-  ENEMIES.forEach((k, i) => { UNITS[k] = { name:'적 ' + 'ABCDE'[i], tok:ENEMY_TOK[i], style:styles[i], clash:{ min:3, max:6 } }; COL[k] = ECOL[i]; });
+  PLAYERS.forEach((k, i) => { UNITS[k] = { name: np===1 ? '당신' : '아군 ' + (i+1), tok:PLAYER_TOK[i], cls:party[i] }; COL[k] = PCOL[i]; });
+  ENEMIES.forEach((k, i) => { UNITS[k] = { name:'적 ' + 'ABCDE'[i], tok:ENEMY_TOK[i], style:styles[i], cls:CLASS_OF_STYLE[styles[i]], clash:{ min:3, max:6 } }; COL[k] = ECOL[i]; });
   ALL = [...PLAYERS, ...ENEMIES];
 }
 const names = ks => ks.map(k => UNITS[k].name).join(' · ');
@@ -369,16 +382,16 @@ function simulateStep(s, plans, i, clashFn = randClash, pre = null, seed = null)
     cl.players.forEach(p => cancelled.add(p)); cl.enemies.forEach(e => cancelled.add(e));
     log.push(`${cname(cl.cell)} 충돌: ${names(cl.players)} vs ${names(cl.enemies)} — 근접 공격이 상쇄됩니다!`);
   }
-  const hits = {}, hit = (v, d) => (hits[v] = hits[v] || []).push(d), meleed = new Set(), tookDamage = new Set(), pushSet = new Set(), lost = new Set(), blocked = [];   // lost = units on the losing side of a clash
+  const hits = {}, srcs = {}, blockSrc = {}, aims = {}, hit = (v, d, by, t) => { (hits[v] = hits[v] || []).push(d); (srcs[v] = srcs[v] || []).push({ d, by, t }); }, meleed = new Set(), tookDamage = new Set(), pushSet = new Set(), lost = new Set(), blocked = [];   // lost = units on the losing side of a clash
   clashes.forEach((cl, idx) => {
     cl.outcome = clashFn(cl, idx);
     const who = names(cl.players);
     if (cl.outcome==='win'){            // the player side wins: every ally's strike lands, so each enemy in this clash takes one hit per ally, and is knocked back
       log.push(`${cname(cl.cell)} 충돌: ${who} 승리!`);
-      cl.enemies.forEach(e => { cl.players.forEach(() => hit(e, DMG)); lost.add(e); });
+      cl.enemies.forEach(e => { cl.players.forEach(p => hit(e, dmgOf(p, 'melee'), p, 'melee')); lost.add(e); });
     } else {                            // the enemies win: each of them hits one of the players (at random), and only one is hurt, but the whole losing side is thrown clear
       log.push(`${cname(cl.cell)} 충돌: ${who} 패배!`);
-      cl.enemies.forEach(() => { const v = cl.players[R(cl.players.length)]; hit(v, DMG); });
+      cl.enemies.forEach(e => { const v = cl.players[R(cl.players.length)]; hit(v, dmgOf(e, 'melee'), e, 'melee'); });
       cl.players.forEach(p => lost.add(p));
     }
   });
@@ -394,13 +407,15 @@ function simulateStep(s, plans, i, clashFn = randClash, pre = null, seed = null)
     if (act.tgt) victims = victims.filter(v => v===act.tgt);
     else if (victims.length > 1) victims = isPlayer(k) ? victims.slice(0,1) : [victims[R(victims.length)]];   // one target per attack
     if (act.t==='melee') victims.forEach(v => meleed.add(v));
-    if (victims.length){ victims.forEach(v => hit(v, act.t==='melee' ? DMG : RDMG));
+    if (victims.length) aims[k] = victims[0];                  // who this attack is aimed at, so the swing animation can face them
+    if (victims.length){ victims.forEach(v => hit(v, dmgOf(k, act.t), k, act.t));
       log.push(`${UNITS[k].name}: ${cname(cell)} ${verb} — ${names(victims)} 적중!`); }
     else log.push(`${UNITS[k].name}: ${cname(cell)} ${verb} — 빗나감.`);
   }
   for (const v in hits){
     let list = hits[v].slice().sort((a, b) => b - a);        // a guard blocks the heaviest hit
-    if (s[v].g){ s[v].g = false; list.shift(); blocked.push(v);
+    if (s[v].g){ s[v].g = false; list.shift(); blocked.push(v); blockSrc[v] = srcs[v].reduce((a, b) => b.d > a.d ? b : a);   // blockSrc = the hit the guard stopped (the heaviest), so the animation can match its timing
+
       if (!s[v].earn){ s[v].earn = true; log.push(`${UNITS[v].name}: 방어 성공 — 다음 라운드 AP +1!`); }
       else log.push(`${UNITS[v].name}: 방어 성공.`); }
     const dmg = list.reduce((a, b) => a + b, 0);
@@ -437,7 +452,7 @@ function simulateStep(s, plans, i, clashFn = randClash, pre = null, seed = null)
     if (to === null){ log.push(`${UNITS[v].name}: 밀려날 곳이 없음.`); continue; }
     s[v].pos = to; pushes[v] = { from, to }; log.push(`${UNITS[v].name}: 밀려남 → ${cname(to)}.`);
   }
-  const st = { i, fire, log, mid, snap:clone(s), hitCells, trail, clashes, pushes, blocked };
+  const st = { i, fire, log, mid, snap:clone(s), hitCells, trail, clashes, pushes, blocked, blockSrc, aims };
   for (const k of ALL) s[k].g = false;   // guard only covers the step it was played in
   return st;
 }
@@ -585,10 +600,10 @@ let CMD = null, cmdCool = 0, lastCmdr = null, lastTarget = null, AI_TOP = 0, AI_
 const cmdReset = () => { CMD = null; cmdCool = 0; lastCmdr = null; lastTarget = null; };
 // How attractive a player is as a focus target: wounded, hot (camping), isolated from its allies, and reachable by the given enemies this round.
 function targetParts(state, p, flw, rot){
-  const miss = 1 - state[p].hp / HP_P, heat = state[p].heat || 0;
+  const miss = 1 - state[p].hp / maxHpOf(p), heat = state[p].heat || 0;
   const allies = livePlayers(state).filter(a => a !== p);
   const iso = allies.length ? Math.min(3, Math.min(...allies.map(a => dist(state[p].pos, state[a].pos)))) / 3 : 0;
-  const can = f => { const ap = apOf(f, state) - 1; return mdist(state[f].pos, state[p].pos) <= ap || (UNITS[f].style !== 'brawler' && dist(state[f].pos, state[p].pos) <= ap); };
+  const can = f => { const ap = apOf(f, state) - 1; return mdist(state[f].pos, state[p].pos) <= ap || (canShoot(f) && dist(state[f].pos, state[p].pos) <= ap); };
   const reach = flw.length ? flw.filter(can).length / flw.length : 0;
   return { wound:3*miss, heat:0.7*Math.min(heat, 3), iso, reach:1.5*reach, rot:rot && p === lastTarget ? -1 : 0 };
 }
@@ -616,9 +631,9 @@ function prepareCommand(state){
 // Plans for enemy k, shaped by its tactic style; `chosen` holds plans other enemies already committed to.
 // Each candidate plan is scored by simulating it against many guessed plans for every player character.
 // opt.cut = AP given up (the commander's 1 AP): the plans then start with the 📢 command action.
-function aiPlan(state, k, chosen, opt = {}){ PAP = apOf(k, state) - (opt.cut || 0); PSHOOT = UNITS[k].style !== 'brawler'; try { return aiPlanCore(state, k, chosen, opt); } finally { PAP = AP; PSHOOT = true; } }
+function aiPlan(state, k, chosen, opt = {}){ PAP = apOf(k, state) - (opt.cut || 0); PSHOOT = canShoot(k); try { return aiPlanCore(state, k, chosen, opt); } finally { PAP = AP; PSHOOT = true; } }
 function aiPlanCore(state, k, chosen, opt = {}){
-  const gen = (u, fn) => { const old = [PAP, PSHOOT]; PAP = apOf(u, state); PSHOOT = true; try { return fn(); } finally { [PAP, PSHOOT] = old; } };   // plan for u with u's own AP
+  const gen = (u, fn) => { const old = [PAP, PSHOOT]; PAP = apOf(u, state); PSHOOT = canShoot(u); try { return fn(); } finally { [PAP, PSHOOT] = old; } };   // plan for u with u's own AP
   const style = UNITS[k].style, myPos = state[k].pos;
   const live = livePlayers(state);
   if (!live.length) return [];
@@ -744,10 +759,11 @@ function buildBoard(){
     board.appendChild(b);
   }
 }
+const clsTag = k => { const c = classOf(k); return `${c.label} · ⚔️${c.dmg}${c.rdmg ? ' 🏹' + c.rdmg : ''}`; };
 function buildCards(){
   hoverU = picked = hoverCell = hoverLine = null;
   const card = k => `<div class="side${isPlayer(k) ? ' pc' : ''}" id="side_${k}" style="--c:${COL[k]}">`
-    + `<h2>${UNITS[k].tok} ${UNITS[k].name}${UNITS[k].style ? `<span class="sty">${STYLE_LABEL[UNITS[k].style]}</span>` : ''}</h2>`
+    + `<h2>${UNITS[k].tok} ${UNITS[k].name}<span class="sty">${clsTag(k)}</span></h2>`
     + `<div class="hp"><i id="hp_${k}"></i></div><div class="res"><span class="meta" id="m_${k}"></span><span class="ap" id="ap_${k}"></span></div></div>`;
   $('pcol').dataset.title = PLAYERS.length > 1 ? '내 파티' : '나'; $('ecol').dataset.title = '적';
   $('pcol').innerHTML = PLAYERS.map(card).join(''); $('ecol').innerHTML = ENEMIES.map(card).join('');
@@ -950,6 +966,7 @@ function render(flash=[], trail=[]){
   document.querySelectorAll('button.act').forEach(b => {
     b.classList.toggle('sel', mode===b.dataset.a);
     b.disabled = !planning || apLeft < (b.dataset.a==='ranged' ? 2 : 1) || !!pending;   // ranged costs at least 2 AP
+    if (b.dataset.a==='ranged'){ const no = !!sel && !canShoot(sel); b.style.display = no ? 'none' : ''; if (no && mode==='ranged') mode = null; }   // a class without a ranged attack has no ranged button
   });
   $('pick').innerHTML = planning && pending ? `그 칸에 적이 여럿 있습니다 — 누구를 공격할까요?<div class="btns">${
     pending.c.map(k => `<button class="sm" data-pick="${k}">${UNITS[k].tok} ${UNITS[k].name}</button>`).join('')}</div>` : '';
@@ -1030,15 +1047,21 @@ function unitCenter(k, fallbackCell){                 // centre of the attacker'
 function fxAdd(el, ms){ $fx.appendChild(el); return new Promise(r => setTimeout(() => { el.remove(); r(); }, ms)); }
 const SWORD = '<svg width="22" height="36" viewBox="0 0 22 36"><polygon points="11,0 15,24 7,24" fill="#e6ecf7" stroke="#8d97ab" stroke-width="1"/><rect x="3" y="24" width="16" height="3" rx="1" fill="#e0b34a"/><rect x="9.5" y="27" width="3" height="6" fill="#7a4b27"/><circle cx="11" cy="34.5" r="2" fill="#e0b34a"/></svg>';
 const BOW = '<svg width="40" height="40" viewBox="-20 -20 40 40"><path d="M -3 -17 Q 12 0 -3 17" fill="none" stroke="#a8693a" stroke-width="3.5" stroke-linecap="round"/><line x1="-3" y1="-17" x2="-3" y2="17" stroke="#e8e8e8" stroke-width="1"/></svg>';
-const toward = (k, cell, mid) => {                 // angle (rad, 0 = right) from the attacker's token to the unit it strikes
-  const foes = isPlayer(k) ? ENEMIES : PLAYERS;
-  const t = foes.find(v => alive(mid,v) && mid[v].pos===cell);
-  const a = unitCenter(k, cell), b = t ? unitCenter(t, cell) : a;
+// A real arrow, pointing right (the animation rotates it): wooden shaft, steel head, fletching in the shooter's colour (--c).
+const ARROW = '<svg width="44" height="14" viewBox="0 0 44 14" overflow="visible"><line x1="4" y1="7" x2="35" y2="7" stroke="#b98a57" stroke-width="2" stroke-linecap="round"/>'
+  + '<polygon points="43,7 34,3 34,11" fill="#dfe6f2" stroke="#8d97ab" stroke-width=".8" stroke-linejoin="round"/>'
+  + '<polygon points="0,1.5 7,7 0,12.5 3,7" fill="var(--c)"/><polygon points="3.5,2.5 9,7 3.5,11.5 5.5,7" fill="var(--c)" opacity=".8"/></svg>';
+const ARROW_DELAY = 250, ARROW_MS = 520;
+const HIT_MELEE = 300, HIT_RANGED = Math.round(ARROW_DELAY + ARROW_MS * .94);   // ms after a step's attacks start until the blow lands (sword mid-sweep / arrow arrival)
+// A swing faces the unit it is aimed at (angle in rad, 0 = right). If there is nobody to face (a miss), fall back to the other camp's side:
+// allies stand on the left of a square and enemies on the right, so allies swing right and enemies left.
+const toward = (k, cell, tgt) => {
+  const a = unitCenter(k, cell), b = tgt ? unitCenter(tgt, cell) : a;
   return Math.hypot(b.x-a.x, b.y-a.y) > 4 ? Math.atan2(b.y-a.y, b.x-a.x) : (isPlayer(k) ? 0 : Math.PI);
 };
-function swingAnim(k, cell, mid){          // sword held out from the attacker, hilt near them, tip outward, sweeping across the target
+function swingAnim(k, cell, tgt){         // sword held out from the attacker, hilt near them, tip outward, sweeping across the target
   const col = COL[k], { x, y } = unitCenter(k, cell), el = document.createElement('div');
-  const dir = toward(k, cell, mid) * 180/Math.PI + 90;          // CSS angle at which "up" (blade direction) faces the target
+  const dir = toward(k, cell, tgt) * 180/Math.PI + 90;          // CSS angle at which "up" (blade direction) faces the target
   el.className = 'fx-swing'; el.style.left = x+'px'; el.style.top = y+'px'; el.style.setProperty('--c', col);
   el.innerHTML = '<i class="arc"></i>' + SWORD;
   $fx.appendChild(el);
@@ -1055,22 +1078,40 @@ function shootAnim(k, from, to){            // bow held toward the target; arrow
   bow.animate([ { transform:`rotate(${deg}deg) scale(.3)`, opacity:0 }, { transform:`rotate(${deg}deg) scale(1.1)`, opacity:1, offset:.25 },
                 { transform:`rotate(${deg}deg) scale(1)`, opacity:1, offset:.8 }, { transform:`rotate(${deg}deg) scale(1)`, opacity:0 } ],
               { duration:800, fill:'both' });
-  const arrow = document.createElement('div'); arrow.className = 'fx-arrow'; arrow.style.setProperty('--c', col);
+  const arrow = document.createElement('div'); arrow.className = 'fx-arrow'; arrow.style.setProperty('--c', col); arrow.innerHTML = ARROW;
   const at = (x, y, o) => ({ transform:`translate(${x}px,${y}px) rotate(${ang}rad)`, opacity:o });
-  arrow.animate([ at(bx,by,0), at(bx,by,1), at(b.x,b.y,1), at(b.x,b.y,0) ].map((f,i) => ({ ...f, offset:[0,.08,.92,1][i] })),
-                { duration:550, delay:250, easing:'ease-in', fill:'both' });
+  arrow.animate([ at(bx,by,0), at(bx,by,1), at(b.x,b.y,1), at(b.x,b.y,0) ].map((f,i) => ({ ...f, offset:[0,.06,.94,1][i] })),
+                { duration:ARROW_MS, delay:ARROW_DELAY, easing:'linear', fill:'both' });   // the arrow reaches the target at HIT_RANGED ms
   return Promise.all([ fxAdd(bow, 820), fxAdd(arrow, 830) ]);
+}
+// Clash opening: every sword in the clash swings at once, the blades meet in the middle of the square with a spark, then the clash minigame starts.
+function clashIntro(clash){
+  const { cell, players, enemies } = clash;
+  players.forEach((k, i) => swingAnim(k, cell, enemies[i % enemies.length]));      // each sword faces an opponent and cleans itself up
+  enemies.forEach((k, i) => swingAnim(k, cell, players[i % players.length]));
+  sleep(260).then(() => sparkAnim(cell));
+  return sleep(560);
 }
 function sparkAnim(cell){
   const { x, y } = center(cell), el = document.createElement('div');
   el.className = 'fx-spark'; el.textContent = '💥'; el.style.left = x+'px'; el.style.top = y+'px';
   return fxAdd(el, 650);
 }
-function guardAnim(k, cell){
-  const { x, y } = unitCenter(k, cell), el = document.createElement('div');
-  el.className = 'fx-guard'; el.style.left = x+'px'; el.style.top = y+'px';
-  el.innerHTML = '<span class="gs">🛡️</span><span class="gb">💥</span>';
-  return fxAdd(el, 800);
+// The guard state badge on the token (🛡️) swells and shakes at the moment the blocked hit lands: same icon, just performed.
+function guardAnim(k){
+  const el = board.querySelector(`.tok[data-u="${k}"] .shield`);
+  if (!el) return Promise.resolve();
+  const z = 'translate(-50%,-50%)', base = 'translate(0,0)';
+  el.style.zIndex = 12; el.style.transformOrigin = 'center';
+  const glow = 'drop-shadow(0 0 6px #6cc4ff)';
+  const shake = (n, a, o) => ({ transform:`scale(2.4) rotate(${a}deg)`, filter:glow, offset:o });
+  const an = el.animate([
+    { transform:'scale(1) rotate(0deg)', filter:'none', offset:0 },
+    { transform:'scale(2.6) rotate(0deg)', filter:glow, offset:.14 },
+    shake(0, -14, .26), shake(0, 14, .38), shake(0, -11, .50), shake(0, 11, .62), shake(0, -6, .74),
+    { transform:'scale(2.4) rotate(0deg)', filter:glow, offset:.84 },
+    { transform:'scale(1) rotate(0deg)', filter:'none', offset:1 } ], { duration:650, easing:'ease-out' });
+  return new Promise(r => { an.onfinish = r; an.oncancel = r; });
 }
 // ---- Sword clash minigame (played inside the battle map) ----
 const MOUSE = side => `<svg viewBox="0 0 20 28"><rect x="1" y="1" width="18" height="26" rx="9" fill="none" stroke="#8d97ab" stroke-width="1.5"/>`
@@ -1116,16 +1157,25 @@ function runClash(clash){
       const perRow = Math.max(1, Math.floor((W * 0.94 + 6) / (w + 6)));
       if (Math.ceil(n / perRow) * (w * 1.25 + 16) + 74 <= sy - 14) break;
     }
-    let idx = 0, ready = false;
+    let idx = 0, ready = false, done = false, tm = 0;
     const fails = () => marks.filter(m => m==='bad').length;
+    const startTimer = () => {                      // each prompt has CLASH_TIME ms; the bar shrinks and turns red near the end
+      clearTimeout(tm);
+      const bar = row.querySelector('.ctimer i');
+      if (bar) bar.animate([ { transform:'scaleX(1)', background:'var(--trk)' }, { transform:'scaleX(.35)', background:'var(--trk)', offset:.65 }, { transform:'scaleX(0)', background:'#ff5c6c' } ],
+                           { duration:CLASH_TIME, easing:'linear', fill:'forwards' });
+      tm = setTimeout(() => answer(null), CLASH_TIME);
+    };
     const draw = (note = '') => {
       row.style.setProperty('--w', w + 'px');
-      row.innerHTML = `<div class="zt">⚔️ 칼싸움! ⚔️</div><div class="zv">${names(players)} vs ${names(enemies)}</div><div class="zs">좌클릭 ⚔️ 공격 · 우클릭 🛡️ 방어</div>`
+      row.innerHTML = `<div class="zt">⚔️ 칼싸움! ⚔️</div><div class="zv">${names(players)} vs ${names(enemies)}</div><div class="zs">좌클릭 ⚔️ 공격 · 우클릭 🛡️ 방어 · 한 칸당 ${CLASH_TIME/1000}초</div>`
         + `<div class="crow">${seq.map((s, j) => `<div class="ci ${marks[j] || (j===idx && !note.includes('—') ? 'cur' : '')}"><span class="ic">${s==='L' ? '⚔️' : '🛡️'}</span>${MOUSE(s)}</div>`).join('')}</div>`
+        + (ready && !done ? '<div class="ctimer"><i></i></div>' : '')
         + `<div class="miss">실수 ${'✖'.repeat(fails())}${'◻'.repeat(CLASH_MAX_FAILS - fails())} ${note}</div>`;
     };
     say('칼싸움!'); draw('준비…');
     const finish = res => {
+      done = true; clearTimeout(tm);
       layer.removeEventListener('mousedown', onDown);   // the context-menu block stays on (document-wide, see below) until the battle is over
       draw(res==='win' ? '— 충돌에서 승리! 💪' : '— 충돌에서 패배!');
       setTimeout(() => {
@@ -1134,29 +1184,38 @@ function runClash(clash){
         setTimeout(() => { layer.style.display = 'none'; layer.innerHTML = ''; resolve(res); }, 280);
       }, 900);
     };
-    const onDown = e => {
-      e.preventDefault();
-      if (!ready || (e.button !== 0 && e.button !== 2)) return;
-      marks[idx] = (e.button === 0 ? 'L' : 'R') === seq[idx] ? 'ok' : 'bad';
+    const answer = btn => {                         // btn: 0 = left click, 2 = right click, null = time ran out
+      if (!ready || done) return;
+      clearTimeout(tm);
+      const timeout = btn === null;
+      marks[idx] = !timeout && (btn === 0 ? 'L' : 'R') === seq[idx] ? 'ok' : 'bad';
       idx++;
       if (fails() >= CLASH_MAX_FAILS) return finish('lose');
       if (idx >= n) return finish('win');
-      draw();
+      draw(timeout ? '시간 초과!' : ''); startTimer();
+    };
+    const onDown = e => {
+      e.preventDefault();
+      if (e.button !== 0 && e.button !== 2) return;
+      answer(e.button);
     };
     const noMenu = e => e.preventDefault();
     layer.addEventListener('mousedown', onDown); layer.addEventListener('contextmenu', noMenu);
-    setTimeout(() => { ready = true; draw(); }, 600);
+    setTimeout(() => { ready = true; draw(); startTimer(); }, 600);
   });
 }
 function playFx(st){
   const jobs = [], clashing = new Set(st.clashes.flatMap(c => [...c.players, ...c.enemies]));   // clashing swords already played in the minigame
   for (const k in st.fire){
     const a = st.fire[k];
-    if (a.t==='melee' && !clashing.has(k)) jobs.push(swingAnim(k, st.mid[k].pos, st.mid));
+    if (a.t==='melee' && !clashing.has(k)) jobs.push(swingAnim(k, st.mid[k].pos, st.aims && st.aims[k]));
     else if (a.t==='ranged') jobs.push(shootAnim(k, st.mid[k].pos, a.at));
   }
   for (const c of st.clashes) jobs.push(sleep(250).then(() => sparkAnim(c.cell)));
-  for (const k of st.blocked || []) jobs.push(sleep(380).then(() => guardAnim(k, st.mid[k].pos)));   // a guard that really blocked a hit
+  for (const k of st.blocked || []){                      // a guard that really blocked a hit: shake right when that hit lands
+    const src = st.blockSrc && st.blockSrc[k], at = src && src.t === 'ranged' ? HIT_RANGED : HIT_MELEE;
+    jobs.push(sleep(at).then(() => guardAnim(k)));
+  }
   return Promise.all(jobs);
 }
 
@@ -1199,7 +1258,7 @@ async function battle(){
     S = clone(probe.mid); render();              // everyone moves/guards first (tokens slide to their new squares)...
     await slideTokens(before);
     const outcomes = [];
-    for (let j = 0; j < probe.clashes.length; j++) outcomes[j] = await runClash(probe.clashes[j]);   // ...each player character's clash plays out as a minigame...
+    for (let j = 0; j < probe.clashes.length; j++){ await clashIntro(probe.clashes[j]); outcomes[j] = await runClash(probe.clashes[j]); }   // ...each player character's clash plays out as a minigame...
     const st = simulateStep(cur, plans, i, (cl, idx) => outcomes[idx], probe.clashes, seed);
     await playFx(st);                            // ...then the attacks play out...
     logLine(`${i+1}단계 (동시 진행):`);
@@ -1262,12 +1321,12 @@ async function newRound(){
 const setV = (c, v) => document.querySelectorAll('.v-'+c).forEach(e => e.textContent = v);
 function newGame(){
   const enc = ENCOUNTERS[N], np = enc.players, styles = enemyStyles(N), ne = styles.length;
-  buildUnits(np, styles); buildCards();
+  buildUnits(np, styles, enc.party); buildCards();
   // Your party starts spread along the left edge; the enemies start on random, different squares of the right side.
   const rightSide = [...Array(N*N).keys()].filter(c => xy(c).x >= (N > 3 ? N-2 : N-1)).sort(() => Math.random()-0.5);
   S = {};
-  PLAYERS.forEach((p, i) => S[p] = { pos:Math.floor((i + 0.5) * N / np) * N, hp:HP_P, g:false, bonus:0, earn:false, heat:0 });
-  ENEMIES.forEach((e, i) => S[e] = { pos:rightSide[i], hp:ENEMY_HP[UNITS[e].style], g:false, bonus:0, earn:false });
+  PLAYERS.forEach((p, i) => S[p] = { pos:Math.floor((i + 0.5) * N / np) * N, hp:maxHpOf(p), g:false, bonus:0, earn:false, heat:0 });
+  ENEMIES.forEach((e, i) => S[e] = { pos:rightSide[i], hp:maxHpOf(e), g:false, bonus:0, earn:false });
   setV('np', np); setV('nps', np > 1 ? 's' : ''); setV('ne', ne);
   round = 1; cmdReset(); $('log').innerHTML = ''; $('fight').textContent = '전투!'; $('fight').onclick = battle;
   newRound();
@@ -1275,18 +1334,22 @@ function newGame(){
 // Tuning menu (testing aid): jump to a stage, tune numbers (Apply reloads the page with those settings)
 function buildTuning(){
   const link = n => `<a href="?n=${n}" class="${n===N?'on':''}">${n}×${n}</a>`;
-  const f = (id, label, v) => `<label>${label} <input type="number" min="1" id="t_${id}" value="${v}"></label>`;
-  $('vbar').innerHTML = [3,4,5].map(link).join('') + '<span>|</span>' + f('ap','AP',AP) + f('hp','아군 HP',HP_P) + f('dmg','근접 피해',DMG) + f('rdmg','원거리 피해',RDMG)
+  const f = (id, label, v, min = 1) => `<label>${label} <input type="number" min="${min}" id="t_${id}" value="${v}"></label>`;
+  const cf = c => `<span class="tcls">${CLASSES[c].label}` + f(c + '_hp', 'HP', CLASSES[c].hp) + f(c + '_d', '근접', CLASSES[c].dmg, 0) + f(c + '_r', '원거리', CLASSES[c].rdmg, 0) + '</span>';
+  $('vbar').innerHTML = [3,4,5].map(link).join('') + '<span>|</span>' + f('ap','AP',AP) + CLASS_KEYS.map(cf).join('')
     + '<button class="sm" id="t_go">적용</button><a href="?n=' + N + '">초기화</a>';
-  $('t_go').onclick = () => { location.search = `?n=${N}&ap=${$('t_ap').value}&hp=${$('t_hp').value}&dmg=${$('t_dmg').value}&rdmg=${$('t_rdmg').value}`; };
+  $('t_go').onclick = () => { location.search = `?n=${N}&ap=${$('t_ap').value}` + CLASS_KEYS.map(c => `&${c}_hp=${$('t_' + c + '_hp').value}&${c}_d=${$('t_' + c + '_d').value}&${c}_r=${$('t_' + c + '_r').value}`).join(''); };
 }
 // Stage n (1..3) uses a (n+2)x(n+2) board.
 function setStage(st){
   stage = st; N = st + 2; CFG = VERSIONS[N];
-  AP = num('ap', CFG.AP); HP_P = num('hp', CFG.HP_P); DMG = num('dmg', CFG.DMG); RDMG = num('rdmg', CFG.RDMG);
+  AP = num('ap', CFG.AP);
+  CLASSES = JSON.parse(JSON.stringify(CLASS_DEF));
+  for (const c of CLASS_KEYS){ const o = CLASSES[c]; o.hp = num(c + '_hp', o.hp); o.dmg = numz(c + '_d', o.dmg); o.rdmg = numz(c + '_r', o.rdmg); }
   PAP = AP;
   buildBoard(); layout(); buildTuning();
-  setV('hp',HP_P); setV('ap',AP); setV('dmg',DMG); setV('rdmg',RDMG); setV('reach',Math.max(0,AP-1));
+  setV('ap',AP); setV('reach',Math.max(0,AP-1));
+  setV('cls', CLASS_KEYS.map(c => `${CLASSES[c].label} HP ${CLASSES[c].hp}, 근접 ${CLASSES[c].dmg}, ${CLASSES[c].rdmg ? '원거리 ' + CLASSES[c].rdmg : '원거리 없음'}`).join(' / '));
   document.title = '예측 턴제 전투 ' + N + '×' + N;
   $('stagetag').textContent = `${stage}단계 · ${N}×${N}`;
 }
@@ -1384,7 +1447,7 @@ function showResult(won){
          + `<td>${d.top == null ? '' : f2(d.top)}<br><span class="dim">${d.good}/${d.total}</span></td><td>${planTxt(foePlans[k])}</td></tr>`;
     }
     h += '</table>';
-    h += `<h4>아군 상태</h4><div class="dim">${PLAYERS.map(p => `${nm(p)} HP ${S[p].hp}/${HP_P}${S[p].heat ? ' 견제 ' + S[p].heat : ''}`).join(' · ')}</div>`;
+    h += `<h4>아군 상태</h4><div class="dim">${PLAYERS.map(p => `${nm(p)} HP ${S[p].hp}/${maxHpOf(p)}${S[p].heat ? ' 견제 ' + S[p].heat : ''}`).join(' · ')}</div>`;
     E.rounds.push({ n:D.round, sum, html:h, start:D.start });
     if (E.rounds.length > 40) E.rounds.shift();
     draw();

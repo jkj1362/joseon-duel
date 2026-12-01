@@ -48,9 +48,9 @@ The game is played in **three stages** on 3×3, 4×4 and 5×5 boards. The whole 
 | Item | Value |
 |---|---|
 | Stages | Three stages: 1 = 3×3 (with a tutorial planned), 2 = 4×4, 3 = 5×5 (the end). Main menu → stages; victory offers the next stage, defeat offers retry / main menu; clearing stage 3 offers restart or main menu. All text is Korean. |
-| HP | 8 for every player character. Enemies by type: Melee Chaser 10, Hybrid Fighter 8, Ranged Sniper 6 |
+| HP | **By class**, shared by allies and enemies: Melee 10, Ranged 6, Hybrid 8 (§7) |
 | AP per round | **Per character**, and set by map size: 3×3 → 3, 4×4 → 3, 5×5 → 4 (tunable). Nothing is shared across a team. |
-| Damage per hit | Melee 3, ranged 2 (a guard blocks the heaviest hit) |
+| Damage per hit | **By class** (melee / ranged): Melee 3 / none, Ranged 1 / 3, Hybrid 2 / 2 (a guard blocks the heaviest hit). The Melee class has no ranged attack, so its Ranged button is hidden. Party: 3×3 Hybrid; 4×4 Hybrid + Ranged; 5×5 Hybrid + Ranged + Melee. Tune with `?melee_hp=&melee_d=&melee_r=` (same for `ranged_`, `hybrid_`) or the Tuning menu. |
 
 **Who fights on each map**
 
@@ -134,6 +134,8 @@ During a clash the battle pauses and a **click minigame** runs:
 - A row of prompts appears. Each prompt is a ⚔️ (**left click**) or a 🛡️ (**right click**), with a mouse icon showing which button.
 - You click the matching button for each prompt in order.
 - **Two wrong clicks total = you lose the clash** (`CLASH_MAX_FAILS = 2`). Finishing the row with fewer than two misses = you win.
+- **Each prompt has a time limit** (`CLASH_TIME`, 1 s to start with; a bar under the row shrinks and turns red). Letting it run out counts as a wrong click and moves on to the next prompt. Tune the time in play.
+- **Opening animation:** before the minigame, every sword in the clash swings at once (each aimed at an opponent), the blades meet in the middle of the square with a spark, then the square zooms in. Every melee swing faces the unit it is aimed at; with no one to face (a miss) it falls back to the other camp's side (allies swing right, enemies left, since allies stand on the left of a square and enemies on the right).
 - **Win:** every ally's strike lands, so each enemy in that clash takes **one hit per ally** (3 allies = 3 hits = 9 damage) and is knocked back.
 - **Lose:** each enemy in that clash hits one of the clashing player characters (chosen at random). The other allies are not hurt.
 - **After a clash, only the losing side is thrown clear** to adjacent squares (all of them, hit or not); the winners keep the square. Allies and enemies that both lost (separate clashes on one square) land on **different** squares; each side tends to land together (`CLASH_SHARE_PCT`, 60% per unit) but not always. If no clean square has room, any adjacent square with room is used.
@@ -395,6 +397,43 @@ Open questions:
 - **Crowd cap (currently 4 per square).** It keeps squares readable, limits a lone character to at most 3 enemies in one clash, and makes occupying a square a way to block movement. The costs are blocked moves (a "failed" move can feel unfair), random tie-breaks when units race for the last spot, and it only matters at larger scales (on 3×3 with 3 units it never triggers). Without a cap, up to 8 units could stack on one square and the enemies could dogpile a single character. Open: should the cap scale with the map, or be per side (e.g. max 3 each)?
 - Smarter enemy targeting (focus-fire the weakest character, protect their own, split up). The focus-fire part is now the Hybrid's Joint Command (see Special enemies below).
 
+### Classes and player roles (implemented; numbers still to be tuned in play)
+
+*Status: the class table (`CLASSES`), per-unit HP/damage (`maxHpOf`, `dmgOf`, `canShoot`), party by map, class tags on cards and the class tuning menu are implemented. The open-item table below is the checklist of what to watch in play (items 3, 4, 5, 8 are balance questions).*
+
+Today every unit has the same damage (melee 3, ranged 2) and every player has HP 8. The plan is to move these values into a **class table shared by allies and enemies**. A class is a stat block plus a role; the Chaser/Sniper/Hybrid AI styles map one-to-one onto the classes.
+
+| Class | Ally role | Enemy type | HP | Melee dmg | Ranged dmg | Ranged rule |
+|---|---|---|---|---|---|---|
+| Melee | 3rd character | Melee Chaser | 10 | 3 | **none** | Cannot shoot |
+| Ranged | 2nd character | Ranged Sniper | 6 | **1** | **3** | Normal rule: `1 + distance` (min 2), reach `AP − 1` |
+| Hybrid | 1st character | Hybrid Fighter | 8 | **2** | **2** | Normal rule |
+
+Decisions:
+
+- **One shared class table** for allies and enemies. It may be split later, because the protagonists are meant to become unique characters; keep the class data separate from the character (name, colour, portrait) so that split is cheap.
+- **Ally HP follows the class** (Melee 10, Ranged 6, Hybrid 8). A full 5×5 party has 10 + 6 + 8 = 24 HP, the same total as today (3 × 8).
+- **Party by map:** 3×3 = Hybrid only (shown as "당신"); 4×4 = Hybrid + Ranged; 5×5 = Hybrid + Ranged + Melee. This matches the roles the user asked for (1st hybrid, 2nd ranged, 3rd melee).
+- **Hybrid 2 / 2** (was 3 / 2): the all-rounder does not lead in either, and its reward is flexibility (and, on the enemy side, Finisher + Joint Command).
+- **Ranged class** trades melee for ranged: melee 1, ranged 3. Per AP this lifts its shot from 1.0 to 1.5 at distance 1 and from 0.67 to 1.0 at distance 2, against melee's 3.0 for the Melee class. Its safety is distance, not damage.
+- **Melee class cannot shoot** (a 1-square, 2 AP shot was considered and **rejected**). Melee-class units exist to **cause clashes**: several of them piling onto one player character makes a longer, harder clash (§3.5), which is the tension the class is there to create. A shot from an adjacent square would let them hit while avoiding the clash, which cuts against that role. Its weaknesses stay on purpose: it must reach the same square, diagonal targets cost 3 AP to reach, and kiting Ranged units are hard to catch.
+
+Open items and flaw check (resolve before implementing):
+
+| # | Issue | Why it matters / proposal |
+|---|---|---|
+| 1 | Per-unit damage in code | `DMG` / `RDMG` are global (`CFG`, tuning menu). Used by: damage application, the clash winner's damage, guard "blocks the heaviest hit", AI lethal checks, the Finisher's "weak target" threshold (ranged damage 2), the tuning bar. All must read **per-unit** values (`dmgOf(k, type)`), and the tuning menu becomes a class table. A class with no ranged attack means the Ranged button is simply absent for it. |
+| 2 | Per-unit max HP | `HP_P` is global; `maxHpOf` already handles enemies. The AI's target-wound term (`3·(1 − hp/HP_P)`), card HP bars, the debug panel and the result screens use `HP_P`. |
+| 3 | Guard tie-break | "Guard blocks the heaviest hit": with Ranged 3 equal to Melee 3 the choice no longer matters for damage, but the Ranged class's melee 1 can now be the *lightest* hit; keep "heaviest" and verify. |
+| 4 | **Ranged class's melee 1** in a clash | A clash winner deals melee damage. A Ranged unit that wins a clash deals only 1. Check that this does not make a Ranged unit useless in an unavoidable clash, and that the knock-back still helps it escape. |
+| 5 | **Enemy Sniper gets stronger** | Ranged 3 against HP 6 allies (Ranged class): **two shots kill**. Against HP 8 allies a shot removes 3/8. The Sniper itself (HP 6) still dies to two ally ranged-class shots. Expect to retune heat, AP or Sniper HP after the first play. |
+| 6 | Joint Command reach and Finisher assumptions | `targetParts` assumes melee reach = `mdist ≤ AP − 1` and ranged reach = `dist ≤ AP − 1`, and the Finisher uses "ranged damage 2". Both must use the class table. |
+| 7 | **UI** | Cards show the class name and its melee / ranged damage; a class without ranged hides or disables that button. Rules `<details>` in Korean needs a class table. |
+| 8 | **Melee class vs kiting** | With no ranged tool, a Melee unit cannot punish a Ranged unit that keeps its distance; the party's Melee character relies on its allies and on blocking routes. Watch this in play: if it feels useless, the answer should be movement or Ranged-unit pressure (heat, §4.5), not a ranged attack for the Melee class. |
+
+Order of work: (1) agree the open items, (2) update the rules sections (§3.1, §3.2) and the tuning menu, (3) implement per-unit stats, (4) retune enemies.
+
+
 ### Special enemies
 - **Bosses** with bigger clash ranges (6–10).
 - **Hidden-information enemies:** a boss may hide part or all of its plan while normal enemies stay fully revealed. This is the intended home for the hidden-information idea (see §10).
@@ -450,7 +489,7 @@ The Hybrid Fighter's identity is the **enemy leader that picks one player charac
 
 - Single file `index.html`, vanilla HTML/CSS/JS, no build step. `snake.html` is the earlier prototype.
 - `simulateStep(state, plans, i, clashFn)` resolves one step and is shared by the AI look-ahead and the real battle. `simulate` loops it. The battle plays steps one at a time so a clash can be decided by the player's clicks: it first runs a preview of the step (moves, clash detection), plays the move animation, runs the clash minigame if needed, then runs the real step with the outcome.
-- Constants and defaults: `VERSIONS` table (AP, player HP, `DMG` melee and `RDMG` ranged damage per board size), `ENEMY_HP` (10 / 8 / 6 per type) with `maxHpOf(k)`, `ENCOUNTERS` / `enemyStyles(N)` (who fights on each map), `UNITS[k].clash` (prompt range), `CLASH_MAX_FAILS`, `CAP` (units per square), `CLASH_SHARE_PCT` (losers landing together), and for the AI `STYLE_AI` (self-HP weight and guard-charge value per style), `GUARD_VARIANTS`, `GANG_BONUS`, `heatTarget` / `heatWeight`, and for the Hybrid's command `CMD_*` / `FIN_*` with the state `CMD`, `cmdCool`, `lastCmdr`, `lastTarget` (`prepareCommand`, `pickTarget`, `targetScore`).
+- Constants and defaults: `VERSIONS` table (AP per board size), `CLASS_DEF` / `CLASSES` (HP and damage per class) with `maxHpOf(k)`, `dmgOf(k, t)`, `canShoot(k)`, `ENCOUNTERS` / `enemyStyles(N)` (who fights on each map), `UNITS[k].clash` (prompt range), `CLASH_MAX_FAILS`, `CLASH_TIME`, `CAP` (units per square), `CLASH_SHARE_PCT` (losers landing together), and for the AI `STYLE_AI` (self-HP weight and guard-charge value per style), `GUARD_VARIANTS`, `GANG_BONUS`, `heatTarget` / `heatWeight`, and for the Hybrid's command `CMD_*` / `FIN_*` with the state `CMD`, `cmdCool`, `lastCmdr`, `lastTarget` (`prepareCommand`, `pickTarget`, `targetScore`).
 - Distances: `dist` (Chebyshev: ranged, adjacency, knock-back), `mdist` (Manhattan: movement cost and range), `track` / `mtrack` (the squares passed through by a shot / a move).
 - Flow: `N`, `AP` and the damage values are set per stage by `setStage(n)` (stage n uses an (n+2)×(n+2) board); `startStage(n)` builds the board and starts a match; `banner()` shows the stage/round banners; `showResult(won)` shows the end-of-match screen; `showMenu()` returns to the main menu.
 - Plan display: `drawPlans()` redraws the ghosts, badge columns, icon positions, cap warnings and the SVG firing arcs from the current plans; `render()` rebuilds the squares and calls it. Focus state is `hoverU`, `picked`, `hoverCell`, `hoverLine` and `showAll`. `S[k]` carries `hp`, `pos`, `g` (guard up), `bonus` (guard-charge AP this round), `earn` (charge earned this round) and `heat` (§4.5).
@@ -479,6 +518,19 @@ The Hybrid Fighter's identity is the **enemy leader that picks one player charac
 | Rotation | not the target of the last command | avoids a permanent victim | randomises, less "strategic" |
 
 **Decided:** a weighted sum of **wounded (HP) + heat + isolation + reachability** (weights to be tuned), a **weighted random pick** instead of always the top one, a **penalty on the previous command's target** (rotation), and a command scored like a normal plan, so a Hybrid with no good target may simply not command. Not adopted: few escapes (above). Undecided: the simulation-based choice (§7, to be judged later).
+
+6. **Should the Ranged class lose Guard? (thought experiment, not implemented)** Capability split: Melee has no ranged attack, Ranged would have no guard, Hybrid keeps everything. It would apply to **both the ally Ranged class and the enemy Sniper** (shared class table).
+
+| Effect | What changes |
+|---|---|
+| Defence | Only distance and movement; a Ranged unit that gets caught cannot block (its melee is 1, so it also loses clashes cheaply). Party interdependence grows: the Melee ally has to screen it. |
+| AP economy | No guard charge (+1 AP) for Ranged; high efficiency per AP, no sustain. |
+| Idle AP | Guard is today's filler action. Decide whether unspent AP may simply be left unused (and lost). |
+| Enemy Sniper | HP 6, ranged 3, no guard: dies to two ally Ranged shots. Its AI (guard as filler, guard-charge weight in `STY.guard`) needs rework. |
+| Fit | Matches "ranged camping should be costly through enemy reactions": a camping Ranged unit cannot block the Chaser that closes in. |
+| Risk | Ally Ranged becomes too fragile (HP 6, melee 1, no block); if so, raise its HP to 7–8 or soften the enemies' preference for it. |
+
+How to try it: a `guard` flag per class in `CLASS_DEF`, hide the Guard button, remove guard from the AI's plan generation for those units.
 
 ---
 
@@ -509,4 +561,5 @@ The Hybrid Fighter's identity is the **enemy leader that picks one player charac
 | Hybrid identity candidates: Finisher, Joint Command, guard counter, "angrier when hurt" | **Finisher + Joint Command chosen.** Guard counter dropped (enemy guards rarely matter: the player sees every plan and a block gives bonus AP). "Angrier when hurt" dropped (too close to the Chaser, and easy to exploit). |
 | Hybrid command: cost, start, target rule | **Decided:** cost 1 AP; never in round 1, from round 2; target by HP + heat + isolation + reachability with weighted random pick, rotation penalty and the freedom not to command. "Few escapes" **rejected** (blocking does not limit movement here). Simulation-based target choice recorded as a later option. |
 | Command duration; several Hybrid Fighters | **Decided** (§7): 2 rounds (1 AP paid only when issued) + shared 1-round cooldown; one command at a time; commander chosen at random among living Hybrids, excluding one that already commanded while another is alive. Early end on commander/target death (followers not replaced) and "already commanded" = the most recent commander only are confirmed. |
+| Class table: roles and stats for allies and enemies | **Decided** (§7), not implemented. Shared table (may split later for unique protagonists), ally HP by class (10 / 6 / 8), Melee class has no ranged attack (a 1-square 2-AP shot was rejected: melee units exist to cause clashes), Hybrid 2 / 2, Ranged class melee 1 / ranged 3. |
 | Hybrid Finisher + Joint Command | **Implemented** (§4.3, §7). First tests: the command is issued in about 80% of the allowed rounds, Sniper followers engage the target much more, Chaser followers only slightly (weights `CMD_PULL`, `CMD_W` to tune in play). "Hurt, so it backs off" removed. |
