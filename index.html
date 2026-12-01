@@ -70,6 +70,7 @@
   .stack { position:absolute; inset:0; pointer-events:none; }
   .sc { display:contents; }
   .stack .tok, .stack .gh { position:absolute; width:1.1em; height:1.1em; margin:-.55em 0 0 -.55em; display:flex; align-items:center; justify-content:center; line-height:1; pointer-events:auto; }
+  .stack .tok { z-index:3; } .stack .gh { z-index:4; }   /* badges overflow the square, so tokens and ghosts (a ghost's opacity makes its own stacking context) must sit above the neighbouring squares */
   .ic { position:relative; display:inline-block; line-height:1; }
   .gh { opacity:.62; } .gh .ic { border-radius:50%; outline:2px dashed var(--c); outline-offset:1px; }
   .gh.risky .ic { outline:2px dashed #ff3b4e; outline-offset:1px; box-shadow:0 0 6px #ff3b4e; }   /* may be blocked: the square is too full at that step */
@@ -261,7 +262,8 @@ const CLASH_MAX_FAILS = 2;   // this many wrong clicks in one clash = you lose i
 const CLASH_TIME = 2000, CLASH_TIME_MULTI = 2500;   // ms for the whole clash (one clock); the longer one applies when the clash is against 2+ enemies. Running out = the clash is lost
 // Units are rebuilt every game: players p1..p3, enemies e1..e5. Enemy `clash` = how many click prompts a clash against it has (min..max);
 // bosses / special enemies can use bigger ranges, e.g. {min:6, max:10}.
-const PLAYER_TOK = ['🧑','🥷','🧙'], ENEMY_TOK = ['👾','👹','🧟','👻','🐺'];
+// Tokens show the class: allies are people (Hybrid = ninja, Ranged = mage, Melee = guard soldier; all bust-style emoji so they read as one set), enemies are beast and monster faces (Melee = charging beasts, Ranged = fire / magic creatures, Hybrid = armed monsters); several enemies of one class take the next token of its list.
+const TOK = { ally:{ hybrid:['🥷'], ranged:['🧙'], melee:['💂'] }, enemy:{ melee:['🐗','🐺','🐻'], ranged:['🐲','🦉'], hybrid:['👹','👺','🧌'] } };
 // Per-unit stats come from the unit's class (CLASSES).
 const classOf = k => CLASSES[UNITS[k].cls];
 const maxHpOf = k => classOf(k).hp;
@@ -276,8 +278,10 @@ function buildUnits(np, styles, party){
   UNITS = {}; COL = {};
   PLAYERS = [...Array(np).keys()].map(i => 'p' + (i+1));
   ENEMIES = [...Array(ne).keys()].map(i => 'e' + (i+1));
-  PLAYERS.forEach((k, i) => { UNITS[k] = { name: np===1 ? '당신' : '아군 ' + (i+1), tok:PLAYER_TOK[i], cls:party[i] }; COL[k] = PCOL[i]; });
-  ENEMIES.forEach((k, i) => { UNITS[k] = { name:'적 ' + 'ABCDE'[i], tok:ENEMY_TOK[i], style:styles[i], cls:CLASS_OF_STYLE[styles[i]], clash:{ min:3, max:6 } }; COL[k] = ECOL[i]; });
+  PLAYERS.forEach((k, i) => { UNITS[k] = { name: np===1 ? '당신' : '아군 ' + (i+1), tok:TOK.ally[party[i]][0], cls:party[i] }; COL[k] = PCOL[i]; });
+  const used = {};
+  ENEMIES.forEach((k, i) => { const cls = CLASS_OF_STYLE[styles[i]], pool = TOK.enemy[cls], n = used[cls] = (used[cls] || 0) + 1;
+    UNITS[k] = { name:'적 ' + 'ABCDE'[i], tok:pool[(n - 1) % pool.length], style:styles[i], cls, clash:{ min:3, max:6 } }; COL[k] = ECOL[i]; });
   ALL = [...PLAYERS, ...ENEMIES];
 }
 const names = ks => ks.map(k => UNITS[k].name).join(' · ');

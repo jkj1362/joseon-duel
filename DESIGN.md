@@ -207,7 +207,7 @@ The AI never sees your plan. Enemies plan **in order (A, B, C…)** and each one
 
 ### 4.3 Per-type behaviour
 
-| | **Melee Chaser** 👾 | **Ranged Sniper** 👹 | **Hybrid Fighter** 🧟 |
+| | **Melee Chaser** 🐗 | **Ranged Sniper** 🐲 | **Hybrid Fighter** 👹 |
 |---|---|---|---|
 | HP | 10 | 6 | 8 |
 | Allowed actions | move, melee, guard (**no ranged**) | all four | all four |
