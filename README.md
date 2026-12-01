@@ -23,6 +23,6 @@ The interface is in Korean. A main menu leads into three stages (3×3, 4×4, 5×
 - When melee strikes meet on a square they **clash**: a click minigame (left click ⚔️, right click 🛡️) decides who wins; the losing side is thrown clear.
 - On the board, moves show as numbered ghost tokens, melee / guard / ranged as numbered badges beside the unit, and shots as thin arcs. Several shots at the same square fan out into separate arcs, each with its step number. Hover or click a character to see its full route.
 
-Design documents: [DESIGN.md](DESIGN.md) (English, final rules only), [DESIGN.ko.md](DESIGN.ko.md) (한국어). Undecided questions: [OPEN_QUESTIONS.ko.md](OPEN_QUESTIONS.ko.md). Past discussions and rejected ideas: [DESIGN_ARCHIVE.ko.md](DESIGN_ARCHIVE.ko.md).
+Design documents: [DESIGN.md](DESIGN.md) (English, final rules only), [DESIGN.ko.md](DESIGN.ko.md) (한국어). Design questions (unresolved / resolved): [OPEN_QUESTIONS.ko.md](OPEN_QUESTIONS.ko.md). Past discussions and rejected ideas: [DESIGN_ARCHIVE.ko.md](DESIGN_ARCHIVE.ko.md).
 
 `snake.html` is an early throwaway prototype.

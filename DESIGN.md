@@ -2,7 +2,7 @@
 
 한국어 버전: [DESIGN.ko.md](DESIGN.ko.md) · 열린 질문과 실험 노트: [OPEN_QUESTIONS.ko.md](OPEN_QUESTIONS.ko.md) · 지난 논의 기록: [DESIGN_ARCHIVE.ko.md](DESIGN_ARCHIVE.ko.md) (한국어)
 
-Status: working prototype (single-file browser game, `index.html`). This document records **what is implemented today** and the plan. It holds final content only: undecided questions live in [OPEN_QUESTIONS.ko.md](OPEN_QUESTIONS.ko.md), and past discussions, rejected ideas and measurements in [DESIGN_ARCHIVE.ko.md](DESIGN_ARCHIVE.ko.md). Items marked **(planned)** are not in the game yet.
+Status: working prototype (single-file browser game, `index.html`). This document records **what is implemented today** and the plan. It holds final content only: design questions, unresolved and resolved, live in [OPEN_QUESTIONS.ko.md](OPEN_QUESTIONS.ko.md), and past discussions, rejected ideas and measurements in [DESIGN_ARCHIVE.ko.md](DESIGN_ARCHIVE.ko.md). Items marked **(planned)** are not in the game yet.
 
 ---
 
@@ -78,6 +78,8 @@ The line-up is drawn each game by `enemyStyles(N)`. Hybrid Fighters first appear
 **Start positions.** Your party starts spread out along the **left edge**. The enemies start on **different random squares of the right side** (the right edge on 3×3, the two right-most columns on larger maps).
 
 Units may share a square, but **at most 4 units (any mix of sides) fit in one square** (`CAP` in the script). There is no friendly fire.
+
+**The cap of 4 is final.** It keeps squares readable, limits a lone character to at most 3 enemies in one clash, and makes occupying a square a way to block movement. The accepted costs are blocked moves, random tie-breaks when units race for the last spot, and that it only matters at larger scales (on 3×3 with 3 units it never triggers).
 
 - **Blocked moves.** Moves resolve together. If more units try to enter a square than it has room for, the ones already there stay, and the arrivals get in in a random order; the late ones are blocked and stay in the square they came from (log: "진입 실패 (가득 참)"). While planning, squares that are expected to be full at that step show **가득 (full)**.
 - **Knock-back** also avoids full squares; if no neighbouring square has room, the unit isn't pushed.
@@ -406,10 +408,6 @@ Things that will need work for larger scale:
 ### Multiple player characters
 Implemented: click a unit card (or a character on the map) to select who you are ordering; the plan moves on to the next character when one runs out of AP; each character has its own colour and class. Enemies pick targets among the whole party.
 
-Open questions:
-- How a 9-action plan (3 characters × 3+ AP) stays readable on a crowded board.
-- **Crowd cap (currently 4 per square).** It keeps squares readable, limits a lone character to at most 3 enemies in one clash, and makes occupying a square a way to block movement. The costs are blocked moves (a "failed" move can feel unfair), random tie-breaks when units race for the last spot, and it only matters at larger scales (on 3×3 with 3 units it never triggers). Without a cap, up to 8 units could stack on one square and the enemies could dogpile a single character. Open: should the cap scale with the map, or be per side (e.g. max 3 each)?
-
 ### Special enemies
 - **Bosses** with bigger clash ranges (6–10).
 - **Hidden-information enemies:** a boss may hide part or all of its plan while normal enemies stay fully revealed. This is the intended home for the hidden-information idea.
@@ -431,5 +429,5 @@ Open questions:
 
 ## 9. Open questions
 
-Undecided questions, candidate options and tuning knobs live in [OPEN_QUESTIONS.ko.md](OPEN_QUESTIONS.ko.md). When one is confirmed it moves into this document; when it is rejected or deferred it moves to [DESIGN_ARCHIVE.ko.md](DESIGN_ARCHIVE.ko.md).
+All design questions, marked unresolved or resolved, live in [OPEN_QUESTIONS.ko.md](OPEN_QUESTIONS.ko.md) with candidate options and tuning knobs. When one is resolved, the rule goes into this document and the question stays there marked resolved. Past discussions are in [DESIGN_ARCHIVE.ko.md](DESIGN_ARCHIVE.ko.md).
 
