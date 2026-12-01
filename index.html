@@ -10,7 +10,7 @@
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--bg); color:var(--txt); font-family:system-ui,sans-serif; }
   /* First screen: header, units, board, the action bar right under it, and the rules heading (open) just below, so the rules are seen without scrolling. */
-  #app { display:flex; flex-direction:column; gap:8px; padding:10px 14px 0; max-width:1200px; margin:0 auto; }
+  #app { display:flex; flex-direction:column; justify-content:center; gap:8px; padding:10px 14px 0; max-width:1200px; margin:0 auto; min-height:calc(100vh - 64px); min-height:calc(100dvh - 64px); }   /* the game block sits in the middle of the first screen; the rules heading peeks out below it */
   #head { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
   h1 { margin:0; font-size:18px; }
   #tuning { font-size:13px; color:var(--dim); } #tuning summary { cursor:pointer; }
@@ -144,7 +144,7 @@
   .zrow .ci.bad { border-color:#ff5c6c; background:#4a2229; }
   .zrow .miss { font-size:14px; font-weight:700; }
   /* Bottom action bar */
-  #bar { display:flex; flex-direction:column; align-items:center; gap:8px; padding:6px 0 2px; }
+  #bar { display:flex; flex-direction:column; align-items:center; gap:8px; padding:6px 0 2px; margin-top:26px; }   /* clear space between the board and the action buttons */
   #barinfo { display:flex; align-items:center; gap:14px; flex-wrap:wrap; justify-content:center; min-height:24px; font-size:14px; }
   #pick { font-size:14px; } #pick .btns { display:flex; flex-wrap:nowrap; margin-top:6px; }
   #pick.pop { position:fixed; z-index:60; transform:translate(-50%,-100%); background:#1b2030; border:1px solid var(--line); border-radius:12px; padding:8px 12px 10px; text-align:center; box-shadow:0 6px 22px #000a; white-space:nowrap; }
@@ -177,13 +177,30 @@
   #extra details { margin-bottom:10px; } #extra li { margin:2px 0; }
   .rl h4 { margin:12px 0 5px; font-size:13px; color:var(--txt); } .rl h4 small { font-weight:400; color:var(--dim); } .rl p { margin:4px 0; line-height:1.55; }
   .rl .flow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; } .rl .flow span { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:6px 10px; color:var(--txt); } .rl .flow i { color:var(--dim); font-style:normal; }
-  .rl .acts { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; } .rl .ac { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:3px; } .rl .ac > b { color:var(--txt); font-size:14px; }
-  .rl .cls { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px; } .rl .cc { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; } .rl .cc.hy { border-color:var(--trk); }
-  .rl .ch { display:flex; align-items:center; gap:8px; } .rl .ch .tk { font-size:28px; line-height:1; } .rl .ch b { color:var(--txt); font-size:15px; } .rl .ch small { margin-left:auto; color:var(--dim); font-size:12px; }
-  .rl .st { display:flex; gap:12px; margin:6px 0; color:var(--dim); } .rl .st b { color:var(--txt); }
-  .rl .ab { display:flex; gap:5px; flex-wrap:wrap; margin-bottom:4px; } .rl .ab em { font-style:normal; font-size:12px; padding:2px 8px; border-radius:8px; background:#1f2a26; color:var(--ok); } .rl .ab em.no { background:#33232a; color:#ff8d98; text-decoration:line-through; }
-  .rl .hn { margin-top:6px; padding-top:6px; border-top:1px dashed var(--line); } .rl .note { margin-top:8px; }
-  #log { font-size:13px; line-height:1.5; max-height:200px; overflow:auto; color:#c9cfdd; margin-top:6px; }
+  .rl .acts { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; } .acard { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:3px; } .acard > b { color:var(--txt); font-size:14px; }
+  .rl .cls { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px; } .rl .note { margin-top:8px; }
+  /* class info card: used in the rules and as the hover tooltip beside the board */
+  .ccard { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:13px; color:var(--dim); } .ccard.hy { border-color:var(--trk); }
+  .ccard p { margin:4px 0; line-height:1.55; }
+  .chead { display:flex; align-items:center; gap:8px; } .chead .tk { font-size:28px; line-height:1; } .chead b { color:var(--txt); font-size:15px; } .chead small { margin-left:auto; color:var(--dim); font-size:12px; }
+  .cstat { display:flex; gap:12px; margin:6px 0; color:var(--dim); } .cstat b { color:var(--txt); }
+  .abl { display:flex; gap:5px; flex-wrap:wrap; margin-bottom:4px; } .abl em { font-style:normal; font-size:12px; padding:2px 8px; border-radius:8px; background:#1f2a26; color:var(--ok); } .abl em.no { background:#33232a; color:#ff8d98; text-decoration:line-through; }
+  .chn { margin-top:6px; padding-top:6px; border-top:1px dashed var(--line); }
+  .acard { font-size:13px; color:var(--dim); } .acard span { line-height:1.5; }
+  #acttip { position:fixed; z-index:60; display:none; pointer-events:none; width:230px; } #acttip.show { display:block; } #acttip .acard { box-shadow:0 6px 24px #000a; }
+  /* the clash minigame as it looks in the game, shown in the rules */
+  .cdwrap { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; } .cdnote { flex:1 1 260px; margin:0; padding-left:20px; line-height:1.6; } .cdnote li { margin:0 0 8px; }
+  #clashdemo { position:relative; flex:0 0 auto; width:min(100%, 330px); background:rgba(8,10,16,.68); border:1px solid var(--line); border-radius:14px; padding:12px 10px 14px; }
+  #clashdemo .zrow { position:static; } #clashdemo .zslot { position:relative; width:170px; height:112px; margin:12px auto 0; }
+  #clashdemo .zslot .zname { top:6px; } #clashdemo .zside { font-size:34px; line-height:1; } #clashdemo .zswords { width:60px; height:60px; }
+  #clashdemo .cs svg { width:26px; height:42px; display:block; }
+  #clashdemo .ctimer i { animation:cdtimer 2s linear infinite; }
+  @keyframes cdtimer { from { transform:scaleX(1); } to { transform:scaleX(0); } }
+  @keyframes cdshake1 { from { transform:translate(-50%,-50%) rotate(33deg); } to { transform:translate(-50%,-50%) rotate(43deg); } }
+  @keyframes cdshake2 { from { transform:translate(-50%,-50%) rotate(-43deg); } to { transform:translate(-50%,-50%) rotate(-33deg); } }
+  #clashdemo .cs:nth-child(1) { animation:cdshake1 .09s linear infinite alternate; } #clashdemo .cs:nth-child(2) { animation:cdshake2 .1s linear infinite alternate; }
+  #clashdemo .pin { position:absolute; width:20px; height:20px; border-radius:50%; background:var(--trk); color:#10131a; font-style:normal; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px #0008; }
+  #unittip { position:fixed; z-index:60; display:none; pointer-events:none; width:300px; } #unittip.show { display:block; } #unittip .ccard { box-shadow:0 6px 24px #000a; }
   @media (max-width: 760px){                   /* narrow screens: party above, board, enemies below */
     #arena { flex-direction:column; height:auto; }
     #stage { height:min(94vw, 62vh); flex:none; }
@@ -243,50 +260,31 @@
     <div class="flow"><span>① 적이 계획을 공개</span><i>→</i><span>② 나도 AP <b class="v-ap"></b>만큼 계획</span><i>→</i><span>③ 모두 동시에 단계별 실행</span></div>
 
     <h4>행동</h4>
-    <div class="acts">
-      <div class="ac"><b>👣 이동</b><span>다른 칸으로 옮깁니다. 멀리 갈수록 AP가 더 듭니다.</span></div>
-      <div class="ac"><b>⚔️ 근접 · AP 1</b><span>같은 칸에 있는 적을 공격합니다.</span></div>
-      <div class="ac"><b>🏹 원거리 · AP 2 이상</b><span>떨어진 칸을 공격합니다. 멀수록 AP가 더 듭니다.</span></div>
-      <div class="ac"><b>🛡️ 방어 · AP 1</b><span>그 단계의 공격 1회를 막습니다. 실제로 막으면 <b>다음 라운드 AP +1</b>을 받고, 그 이상은 쌓이지 않습니다.</span></div>
-    </div>
+    <div class="acts" id="rulesacts"></div>
 
     <h4>클래스 <small>(아군과 적이 같은 능력치를 씁니다)</small></h4>
-    <div class="cls">
-      <div class="cc">
-        <div class="ch"><span class="tk">💂</span><b>근접형</b><small>적: 🐗 🐺 🐻</small></div>
-        <div class="st"><span>HP <b class="v-melee-hp"></b></span><span>근접 <b class="v-melee-d"></b></span><span>원거리 <b class="v-melee-r"></b></span></div>
-        <div class="ab"><em>이동</em><em>근접</em><em class="no">원거리</em><em>방어</em></div>
-        <p>튼튼한 전위입니다. 붙어서 몰아치고, 여럿이 한 명에게 덤비면 더 어려운 대결을 만듭니다. 원거리 공격이 없어서 멀리 있는 상대는 쫓아가야 합니다.</p>
-      </div>
-      <div class="cc">
-        <div class="ch"><span class="tk">🧙</span><b>원거리형</b><small>적: 🐲 🦉</small></div>
-        <div class="st"><span>HP <b class="v-ranged-hp"></b></span><span>근접 <b class="v-ranged-d"></b></span><span>원거리 <b class="v-ranged-r"></b></span></div>
-        <div class="ab"><em>이동</em><em>근접</em><em>원거리</em><em>방어</em></div>
-        <p>멀리서 가장 강하게 쏘지만 체력이 낮고 근접이 약합니다. 붙잡히지 않게 거리를 유지하세요.</p>
-      </div>
-      <div class="cc hy">
-        <div class="ch"><span class="tk">🥷</span><b>하이브리드</b><small>적: 👹 👺 🧌</small></div>
-        <div class="st"><span>HP <b class="v-hybrid-hp"></b></span><span>근접 <b class="v-hybrid-d"></b></span><span>원거리 <b class="v-hybrid-r"></b></span></div>
-        <div class="ab"><em>이동</em><em>근접</em><em>원거리</em><em>방어</em></div>
-        <p>모든 행동을 쓸 수 있는 만능입니다. 가까우면 근접, 떨어져서는 원거리, 위험하면 방어처럼 상황에 맞게 고르세요. 어느 쪽도 가장 강하지는 않습니다.</p>
-        <p class="hn"><b>적 하이브리드는 지휘관입니다.</b> 2라운드부터 아군 한 명을 🎯표적으로 찍고(🚩지휘 중), 다른 적 최대 2명(➡️지휘 받음)이 그 표적을 함께 노립니다. 표적이 되면 카드와 토큰에 붉은 표시가 붙습니다.</p>
-      </div>
-    </div>
+    <div class="cls" id="rulescls"></div>
     <p class="note">파티: 3×3은 하이브리드 1명, 4×4는 + 원거리형, 5×5는 + 근접형입니다.</p>
 
     <h4>대결</h4>
-    <div class="flow"><span>같은 칸에서 서로 근접</span><i>→</i><span>⚔️ 좌클릭 · 🛡️ 우클릭을 순서대로</span><i>→</i><span>제한 시간 2초(적이 2명 이상이면 2.5초)</span></div>
-    <p>시간이 다 되거나 두 번 틀리면 집니다. 이기면 적이 피해를 입고 밀려나고, 지면 아군이 맞고 밀려납니다.</p>
+    <p>같은 칸에서 서로 근접하면 칸이 확대되며 클릭 미니게임이 시작됩니다. 실제 화면은 이렇습니다.</p>
+    <div class="cdwrap">
+      <div id="clashdemo"></div>
+      <ol class="cdnote">
+        <li><b>순서대로 누를 카드</b>입니다. ⚔️는 마우스 <b>좌클릭</b>, 🛡️는 <b>우클릭</b>이고, 카드 속 마우스 그림이 어느 쪽인지 알려 줍니다. 지금 누를 카드는 노랗게 올라오고, 맞히면 초록, 틀리면 빨강이 됩니다.</li>
+        <li><b>제한 시간 막대</b>입니다. 기본 2초(적이 2명 이상이면 2.5초) 안에 모두 눌러야 합니다.</li>
+        <li><b>서로의 칼이 맞부딪히는 중</b>입니다. 시간이 다 되거나 두 번 틀리면 지고, 모두 맞히면 이깁니다. 이기면 적이 피해를 입고 밀려나고, 지면 아군이 맞고 밀려납니다.</li>
+      </ol>
+    </div>
 
     <h4>알아 둘 것</h4>
     <ul>
-      <li>한 번의 공격은 한 명만 맞힙니다. 목표 칸에 적이 여럿이면 계획할 때 고릅니다.</li>
+      <li>한 번의 공격은 한 명만 맞힙니다. 목표 칸에 적이 여럿이면 계획할 때 누구를 칠지 고릅니다(단, 대결이 벌어지면 대결이 우선합니다).</li>
       <li>한 칸에는 최대 4명까지 들어갑니다.</li>
       <li>근접 피해를 입으면 인접한 칸으로 밀려납니다.</li>
     </ul>
   </div>
 </details>
-<details><summary>전투 기록</summary><div id="log"></div></details>
 </div>
 
 <script>
@@ -305,6 +303,12 @@ const CLASS_DEF = {
   hybrid: { label:'하이브리드', hp:8, dmg:2, rdmg:2 },   // Hybrid Fighter / 1st ally
 };
 let CLASSES = JSON.parse(JSON.stringify(CLASS_DEF));
+const CLASS_TEXT = {
+  melee:{ desc:'튼튼한 전위입니다. 붙어서 몰아치고, 여럿이 한 명에게 덤비면 더 어려운 대결을 만듭니다. 원거리 공격이 없어서 멀리 있는 상대는 쫓아가야 합니다.' },
+  ranged:{ desc:'멀리서 가장 강하게 쏘지만 체력이 낮고 근접이 약합니다. 붙잡히지 않게 거리를 유지하세요.' },
+  hybrid:{ desc:'모든 행동을 쓸 수 있는 만능입니다. 가까우면 근접, 떨어져서는 원거리, 위험하면 방어처럼 상황에 맞게 고르세요. 어느 쪽도 가장 강하지는 않습니다.',
+    note:'<b>적 하이브리드는 지휘관입니다.</b> 2라운드부터 아군 한 명을 🎯표적으로 찍고(🚩지휘 중), 다른 적 최대 2명(➡️지휘 받음)이 그 표적을 함께 노립니다. 표적이 되면 카드와 토큰에 붉은 표시가 붙습니다.' }
+};
 const CLASS_OF_STYLE = { brawler:'melee', sniper:'ranged', hybrid:'hybrid' };
 // Who fights on each map: party size, and the enemy line-up (drawn fresh each game).
 const ENCOUNTERS = { 3: { players:1, party:['hybrid'] }, 4: { players:2, party:['hybrid', 'ranged'] }, 5: { players:3, party:['hybrid', 'ranged', 'melee'] } };
@@ -844,6 +848,58 @@ function buildBoard(){
   }
 }
 const clsTag = k => { const c = classOf(k); return `${c.label} · ⚔️${c.dmg}${c.rdmg ? ' 🏹' + c.rdmg : ''}`; };
+// The class info card: in the rules (c only) and as the tooltip when hovering a unit (o.unit): its token, name, HP, damage, which actions it can use, and what it is for.
+function classCardHTML(c, o = {}){
+  const d = CLASSES[c], u = o.unit, t = CLASS_TEXT[c], tok = u ? UNITS[u].tok : TOK.ally[c][0];
+  const sub = u ? `${UNITS[u].name} · HP ${S[u].hp}/${d.hp}` : `적: ${TOK.enemy[c].join(' ')}`;
+  const chip = (n, no) => `<em${no ? ' class="no"' : ''}>${n}</em>`;
+  const note = t.note && (!u || isEnemy(u)) ? `<p class="chn">${t.note}</p>` : '';
+  return `<div class="ccard${c === 'hybrid' ? ' hy' : ''}"><div class="chead"><span class="tk">${tok}</span><b>${d.label}</b><small>${sub}</small></div>`
+    + `<div class="cstat"><span>HP <b>${d.hp}</b></span><span>근접 <b>${d.dmg}</b></span><span>원거리 <b>${d.rdmg || '없음'}</b></span></div>`
+    + `<div class="abl">${chip('이동')}${chip('근접')}${chip('원거리', !d.rdmg)}${chip('방어')}</div><p>${t.desc}</p>${note}</div>`;
+}
+const ACTS = {
+  move:{ ico:'👣', name:'이동', desc:'다른 칸으로 옮깁니다. 멀리 갈수록 AP가 더 듭니다.' },
+  melee:{ ico:'⚔️', name:'근접 · AP 1', desc:'같은 칸에 있는 적을 공격합니다. 적이 여럿이면 <b>한 명을 고릅니다.</b>' },
+  ranged:{ ico:'🏹', name:'원거리 · AP 2 이상', desc:'떨어진 칸을 공격합니다. 멀수록 AP가 더 듭니다. 그 칸에 적이 여럿이면 <b>한 명을 고릅니다.</b>' },
+  guard:{ ico:'🛡️', name:'방어 · AP 1', desc:'그 단계의 공격 1회를 막습니다. 실제로 막으면 <b>다음 라운드 AP +1</b>을 받고, 그 이상은 쌓이지 않습니다.' }
+};
+const actCardHTML = k => `<div class="acard"><b>${ACTS[k].ico} ${ACTS[k].name}</b><span>${ACTS[k].desc}</span></div>`;
+// The clash minigame as a static scene (same classes as the real one) for the rules, with numbered pins that the notes refer to.
+function clashDemoHTML(){
+  const seq = ['L', 'R', 'L', 'L', 'R', 'L'], st = ['ok', 'bad', 'ok', 'cur', '', ''];
+  const cards = seq.map((q, i) => `<div class="ci ${st[i]}"><span class="ic">${q === 'L' ? '⚔️' : '🛡️'}</span>${MOUSE(q)}</div>`).join('');
+  return `<div class="zrow" style="--w:42px"><div class="zt">⚔️ 대결!! ⚔️</div><div class="zv">당신 vs 적 A</div><div class="crow">${cards}</div><div class="ctimer"><i></i></div></div>`
+    + `<div class="zslot"><span class="zname">B2</span><div class="zside">${TOK.ally.hybrid[0]}</div><div class="zswords"><div class="cs" style="--c:${PCOL[0]}">${SWORD}</div><div class="cs" style="--c:${ECOL[0]}">${SWORD}</div></div><div class="zside">${TOK.enemy.melee[0]}</div></div>`
+    + `<i class="pin" style="left:6px;top:44px">1</i><i class="pin" style="right:8px;top:128px">2</i><i class="pin" style="left:50%;margin-left:-10px;bottom:6px">3</i>`;
+}
+const buildRulesCards = () => {
+  $('rulescls').innerHTML = CLASS_KEYS.map(c => classCardHTML(c)).join('');
+  $('rulesacts').innerHTML = ['move', 'melee', 'ranged', 'guard'].map(actCardHTML).join('');
+  $('clashdemo').innerHTML = clashDemoHTML();
+};
+// Hovering an action button explains it in a card right below the button, centred on it.
+function syncActTip(btn){
+  let tip = $('acttip'); if (!tip){ tip = document.createElement('div'); tip.id = 'acttip'; document.body.appendChild(tip); }
+  if (!btn){ tip.classList.remove('show'); return; }
+  tip.innerHTML = actCardHTML(btn.dataset.a); tip.classList.add('show');
+  const r = btn.getBoundingClientRect(), w = tip.offsetWidth;
+  tip.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + 'px'; tip.style.top = (r.bottom + 8) + 'px';
+}
+document.querySelector('#bar .btns').addEventListener('mousemove', e => { const b = document.elementFromPoint(e.clientX, e.clientY); syncActTip(b && b.closest ? b.closest('button.act') : null); });
+document.querySelector('#bar .btns').addEventListener('mouseleave', () => syncActTip(null));
+// Hovering a unit (card, token or ghost) opens its class card in the empty space beside the board: allies on the left, enemies on the right.
+function syncTip(el){
+  let tip = $('unittip'); if (!tip){ tip = document.createElement('div'); tip.id = 'unittip'; document.body.appendChild(tip); }
+  if (!hoverU || !UNITS[hoverU] || !S || !S[hoverU]){ tip.classList.remove('show'); return; }
+  tip.innerHTML = classCardHTML(UNITS[hoverU].cls, { unit:hoverU }); tip.classList.add('show');
+  const ar = $('arena').getBoundingClientRect(), left = isPlayer(hoverU), room = left ? ar.left - 20 : innerWidth - ar.right - 20, h = tip.offsetHeight;
+  let w = Math.min(300, room), x;
+  if (room >= 220){ x = left ? ar.left - w - 10 : ar.right + 10; }
+  else { const sr = $('stage').getBoundingClientRect(); w = Math.min(250, sr.width * .5); x = left ? sr.left + 8 : sr.right - w - 8; }   // no room beside the columns: over the board's corner instead
+  const er = (el || $('side_' + hoverU)).getBoundingClientRect(), cy = er.top + er.height / 2;   // vertically centred on the hovered card / token
+  tip.style.width = w + 'px'; tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.min(Math.max(8, cy - h / 2), innerHeight - h - 8) + 'px';
+}
 function buildCards(){
   hoverU = picked = hoverCell = hoverLine = null;
   const card = k => `<div class="side${isPlayer(k) ? ' pc' : ''}" id="side_${k}" style="--c:${COL[k]}">`
@@ -851,7 +907,7 @@ function buildCards(){
     + `<div class="hp"><i id="hp_${k}"></i></div><div class="res"><span class="meta" id="m_${k}"></span><span class="ap" id="ap_${k}"></span></div></div>`;
   $('pcol').dataset.title = PLAYERS.length > 1 ? '내 파티' : '나'; $('ecol').dataset.title = '적';
   $('pcol').innerHTML = PLAYERS.map(card).join(''); $('ecol').innerHTML = ENEMIES.map(card).join('');
-  ALL.forEach(k => { $('side_'+k).onmouseenter = () => { hoverU = k; drawPlans(); }; $('side_'+k).onmouseleave = () => { hoverU = null; drawPlans(); }; });
+  ALL.forEach(k => { $('side_'+k).onmouseenter = () => { hoverU = k; drawPlans(); syncTip($('side_'+k)); }; $('side_'+k).onmouseleave = () => { hoverU = null; drawPlans(); syncTip(); }; });
   ALL.forEach(k => $('side_'+k).onclick = () => pick(k));                  // click any character's card to pick it (click again to release)
 }
 
@@ -985,9 +1041,9 @@ function drawPlans(){
 }
 board.addEventListener('mouseover', e => {
   const t = e.target.closest('[data-u],[data-g]'), c = e.target.closest('.cell'), u = t ? (t.dataset.u || t.dataset.g) : null, ci = c ? +c.dataset.i : null;
-  if (u !== hoverU || ci !== hoverCell){ hoverU = u; hoverCell = ci; drawPlans(); }
+  if (u !== hoverU || ci !== hoverCell){ hoverU = u; hoverCell = ci; drawPlans(); syncTip(t); }
 });
-board.addEventListener('mouseleave', () => { if (hoverU !== null || hoverCell !== null){ hoverU = null; hoverCell = null; drawPlans(); } });
+board.addEventListener('mouseleave', () => { if (hoverU !== null || hoverCell !== null){ hoverU = null; hoverCell = null; drawPlans(); syncTip(); } });
 $wrap0.addEventListener('mousemove', e => {                                    // hovering near a firing line brightens just that line (lines never block clicks)
   if (phase !== 'plan' || !LINES.length){ if (hoverLine){ hoverLine = null; drawPlans(); } return; }
   const r = $wrap0.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -1094,7 +1150,6 @@ function render(flash=[], trail=[]){
 }
 
 function say(t){ $('msg').textContent = t; }
-function logLine(t){ const d = document.createElement('div'); d.textContent = t; $('log').appendChild(d); $('log').scrollTop = 1e9; }
 
 // Enemies expected on a square at a given step (their plans are revealed).
 function enemyPosAt(k, i){
@@ -1374,7 +1429,6 @@ async function battle(){
   const plans = { ...myPlans, ...foePlans };
   const cur = clone(S);                          // the battle is resolved one step at a time (clashes are decided by the player's clicks)
   say('전투 시작!'); render();
-  logLine(`— 라운드 ${round} —`);
   const stepsTotal = AP + (ALL.some(k => alive(cur,k) && cur[k].bonus) ? 1 : 0);
   for (let i=0; i<stepsTotal; i++){
     const seed = (Math.random() * 4294967296) >>> 0;                   // preview and real resolution of a step share one seed
@@ -1389,8 +1443,6 @@ async function battle(){
     for (let j = 0; j < probe.clashes.length; j++){ await clashIntro(probe.clashes[j]); outcomes[j] = await runClash(probe.clashes[j]); }   // ...each player character's clash plays out as a minigame...
     const st = simulateStep(cur, plans, i, (cl, idx) => outcomes[idx], probe.clashes, seed);
     await playFx(st);                            // ...then the attacks play out...
-    logLine(`${i+1}단계 (동시 진행):`);
-    st.log.forEach(logLine);
     before = tokenCenters();
     S = clone(st.snap); render(st.hitCells);   // ...the damage lands and knocked-back units slide away
     await slideTokens(before);
@@ -1429,7 +1481,6 @@ async function newRound(){
   const D = { round, ended:'', cm:null, tops:null, issued:false, per:{}, start:{} };   // debug record of this round's AI decisions (see the debug panel)
   if (CMD && (round - CMD.issued >= CMD_ROUNDS || !alive(S, CMD.cmdr) || !alive(S, CMD.target))){
     D.ended = round - CMD.issued >= CMD_ROUNDS ? '2라운드 경과' : !alive(S, CMD.cmdr) ? '지휘관 쓰러짐' : '표적 쓰러짐';
-    logLine(`🚩 지휘 종료${!alive(S, CMD.cmdr) ? ` (${UNITS[CMD.cmdr].name} 쓰러짐)` : !alive(S, CMD.target) ? ` (표적 ${UNITS[CMD.target].name} 쓰러짐)` : ''}. 다음 라운드는 쿨다운.`);
     await endCommandFx(!alive(S, CMD.cmdr) ? `${UNITS[CMD.cmdr].name} 쓰러짐` : !alive(S, CMD.target) ? `표적 ${UNITS[CMD.target].name} 쓰러짐` : '두 라운드가 지났습니다');
     CMD = null; cmdCool = round; render();
   }
@@ -1449,7 +1500,6 @@ async function newRound(){
   for (const k of ALL) D.start[k] = alive(S,k) ? S[k].hp : 0;
   window.dbgRound?.(D);
   const cmdNew = !!CMD && CMD.issued === round;
-  if (CMD) logLine(`🚩 ${UNITS[CMD.cmdr].name}의 협공 지휘 (${round - CMD.issued + 1}/${CMD_ROUNDS}라운드) — 표적: ${UNITS[CMD.target].name}, 따르는 적: ${names(CMD.followers.filter(e => alive(S,e)))}${cmdNew ? '' : ' (이어짐)'}`);
   if (CMD) await banner(`🚩 협공 지휘 중 (${round - CMD.issued + 1}/${CMD_ROUNDS})`, `표적: ${UNITS[CMD.target].name} · 지휘관: ${UNITS[CMD.cmdr].name}`, 1500);
   phase = 'plan';
   const bon = PLAYERS.filter(p => alive(S,p) && S[p].bonus);
@@ -1465,7 +1515,7 @@ function newGame(){
   PLAYERS.forEach((p, i) => S[p] = { pos:Math.floor((i + 0.5) * N / np) * N, hp:maxHpOf(p), g:false, bonus:0, earn:false, heat:0 });
   ENEMIES.forEach((e, i) => S[e] = { pos:rightSide[i], hp:maxHpOf(e), g:false, bonus:0, earn:false });
   setV('np', np); setV('nps', np > 1 ? 's' : ''); setV('ne', ne);
-  round = 1; cmdReset(); $('log').innerHTML = ''; $('fight').textContent = '전투!'; $('fight').onclick = battle;
+  round = 1; cmdReset(); $('fight').textContent = '전투!'; $('fight').onclick = battle;
   newRound();
 }
 // Tuning menu (testing aid): jump to a stage, tune numbers (Apply reloads the page with those settings)
@@ -1486,7 +1536,7 @@ function setStage(st){
   PAP = AP;
   buildBoard(); layout(); buildTuning();
   setV('ap',AP); setV('reach',Math.max(0,AP-1));
-  for (const c of CLASS_KEYS){ setV(c + '-hp', CLASSES[c].hp); setV(c + '-d', CLASSES[c].dmg); setV(c + '-r', CLASSES[c].rdmg || '없음'); }   // the class numbers in the rules
+  buildRulesCards();                                                                      // the class cards in the rules, from the current class table
   document.title = '예측 턴제 전투 ' + N + '×' + N;
   $('stagetag').textContent = `${stage}단계 · ${N}×${N}`;
 }
