@@ -9,8 +9,8 @@
           --you:#4aa3ff; --fa:#ff5c6c; --fb:#ffa24a; --ok:#4ade80; --trk:#ffd84a; }
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--bg); color:var(--txt); font-family:system-ui,sans-serif; }
-  /* The game fills the first screen: header, units, big board, action bar at the bottom. Rules/log sit below the fold. */
-  #app { height:100vh; height:100dvh; display:flex; flex-direction:column; gap:8px; padding:10px 14px; max-width:1200px; margin:0 auto; }
+  /* First screen: header, units, board, the action bar right under it, and the rules heading (open) just below, so the rules are seen without scrolling. */
+  #app { display:flex; flex-direction:column; gap:8px; padding:10px 14px 0; max-width:1200px; margin:0 auto; }
   #head { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
   h1 { margin:0; font-size:18px; }
   #tuning { font-size:13px; color:var(--dim); } #tuning summary { cursor:pointer; }
@@ -22,15 +22,27 @@
   #vbar .tcls { display:inline-flex; gap:4px; align-items:center; border-left:1px solid var(--line); padding-left:8px; }
   #vbar .tcls input { width:38px; }
   /* Left column = your party (HP + AP together), right column = the enemies. Each unit's HP and AP sit in one card. */
-  #arena { flex:1; min-height:0; display:flex; gap:12px; align-items:stretch; }
-  .col { flex:0 0 clamp(150px, 19vw, 230px); display:flex; flex-direction:column; justify-content:center; gap:8px; overflow:auto; }
+  #arena { flex:none; height:clamp(340px, 58vh, 700px); min-height:0; display:flex; gap:12px; align-items:stretch; }
+  .col { flex:0 0 clamp(150px, 19vw, 230px); display:flex; flex-direction:column; justify-content:center; gap:8px; overflow-x:hidden; overflow-y:auto; padding:12px 6px; }   /* padding leaves room for the card glow and the "차례" tab inside the scroll box */
   .col::before { content:attr(data-title); font-size:11px; letter-spacing:1px; color:var(--dim); text-align:center; }
   .side { background:var(--panel); border:2px solid transparent; border-radius:10px; padding:7px 10px; }
   .side { cursor:pointer; } .side:hover, .side.hl { background:#232938; }
   .side.hl { border-color:var(--c); box-shadow:0 0 0 2px var(--c); }
+  .tok.sel .ic { box-shadow:0 0 14px var(--c); }
   .tok.hl .ic { outline:3px solid #ffd84a; outline-offset:2px; border-radius:50%; box-shadow:0 0 12px #ffd84a; }
   .side.on { border-color:var(--c); background:#262c3a; }
-  .side.pc.ord:not(.on) { border-color:#3a4256; }
+  .side { position:relative; transition:border-color .25s, box-shadow .25s, opacity .25s, filter .25s, background .25s; }
+  /* whose turn it is: when the turn passes on by itself (or a round starts) the ordered ally's card glows and flashes; the "▶ 차례" tab stays on the ordered ally whoever picked it, and a plain click only gets the simple highlight (.on), with no flash. Allies out of AP are dimmed */
+  .side.pc.ord:not(.on):not(.turn) { border-color:#3a4256; }
+  .side.pc.turn { border-color:var(--c); background:#2b3347; box-shadow:0 0 0 2px var(--c), 0 0 16px var(--c); animation:ordglow 1.8s ease-in-out infinite; }
+  .side.pc.ord::after { content:'▶ 차례'; position:absolute; top:-9px; right:10px; font-size:10px; font-weight:800; background:var(--c); color:#10131a; padding:1px 8px; border-radius:8px; }
+  .side.pc.turn.turnflash { animation:turnflash .9s ease-out, ordglow 1.8s .9s ease-in-out infinite; }
+  .side.pc.done:not(.ord) { opacity:.5; filter:saturate(.5) brightness(.85); }
+  @keyframes ordglow { 0%,100% { box-shadow:0 0 0 2px var(--c), 0 0 9px var(--c); } 50% { box-shadow:0 0 0 2px var(--c), 0 0 22px var(--c); } }
+  @keyframes turnflash { 0% { box-shadow:0 0 0 4px #fff, 0 0 34px var(--c); filter:brightness(1.7); } 100% { filter:none; } }   /* no transform here: scaling a card made the column grow a scrollbar */
+  #turntoast { position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:30; padding:6px 18px; border-radius:20px; font-weight:800; font-size:15px; white-space:nowrap; background:rgba(10,12,18,.9); border:2px solid var(--c); color:var(--c); pointer-events:none; opacity:0; }
+  #turntoast.show { animation:ttoast 1.4s ease-out; }
+  @keyframes ttoast { 0% { opacity:0; transform:translate(-50%,-10px); } 15% { opacity:1; transform:translate(-50%,0); } 75% { opacity:1; } 100% { opacity:0; } }
   .side h2 { margin:0 0 5px; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .side h2 .sty { font-weight:400; font-size:10px; color:var(--dim); margin-left:4px; }
   .res { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px; }
@@ -45,7 +57,10 @@
   .hp i { display:block; height:100%; transition:width .4s; }
   .hp i { background:var(--c); }
   .side.dead { opacity:.4; }
-  .meta { font-size:11px; color:var(--dim); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .meta .nw { white-space:nowrap; transition:opacity .6s; }
+  .ic .cmk.out { opacity:0; transform:scale(.3); } .meta .nw.out { opacity:0; }
+  .ic { transition:outline-color .6s; } .ic.cmout, .ic.cmout:has(.cmk.tg) { outline-color:transparent; animation:none; } .side.tgt.out { border-color:transparent; box-shadow:none; }
+  .meta { font-size:11px; color:var(--dim); margin-top:2px; }   /* may wrap so the command status text (지휘 중 / 지휘 받음 / 표적) is never cut */
   #msg { font-weight:700; min-height:20px; text-align:center; font-size:15px; }
   /* Stage: the board is the biggest square that fits between the header and the action bar. */
   #stage { flex:1; min-width:0; min-height:0; container-type:size; display:flex; align-items:center; justify-content:center; }
@@ -87,7 +102,11 @@
   #plabels .ab { position:absolute; }
   #plans { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:3; overflow:visible; }
   .tok.sel .ic { outline:3px solid var(--c); outline-offset:2px; border-radius:50%; }
-  .ic .cmk { position:absolute; left:-24%; top:-14%; font-size:.5em; font-style:normal; filter:drop-shadow(0 0 2px #000); }
+  .ic .cmk { position:absolute; left:-24%; top:-14%; font-size:.5em; font-style:normal; filter:drop-shadow(0 0 2px #000); transition:opacity .6s, transform .6s; }
+  .ic .cmk.tg { left:-34%; top:-30%; font-size:.85em; filter:drop-shadow(0 0 4px #ff3b4e); }   /* the commanded target must be unmistakable: a big mark plus a pulsing red ring */
+  .ic:has(.cmk.tg) { outline:3px solid #ff3b4e; outline-offset:2px; border-radius:50%; animation:tgpulse 1.2s ease-in-out infinite; }
+  @keyframes tgpulse { 0%,100% { box-shadow:0 0 0 0 #ff3b4e88; } 50% { box-shadow:0 0 0 7px #ff3b4e00; } }
+  .side.tgt { border-color:#ff5c6c; box-shadow:0 0 0 2px #ff5c6c66; }
   .ic .shield { position:absolute; right:-22%; bottom:-8%; font-size:.55em; font-style:normal; }
   .se .ic .shield { right:auto; left:-22%; }   /* information sits on the side facing the opponents: allies' on their right, enemies' on their left */
   /* Attack animations scale with the board (--u = cell size / 110px). */
@@ -153,11 +172,21 @@
   #banner { position:fixed; inset:0; z-index:80; display:none; flex-direction:column; align-items:center; justify-content:center; gap:8px; pointer-events:none; background:rgba(10,12,18,.55); }
   #banner .bt { font-size:clamp(34px, 8vw, 68px); font-weight:800; letter-spacing:2px; }
   #banner .bs { font-size:clamp(15px, 3vw, 22px); color:var(--trk); }
-  #extra { max-width:900px; margin:0 auto; padding:10px 14px 30px; font-size:13px; color:var(--dim); }
+  #extra { max-width:900px; margin:0 auto; padding:6px 14px 30px; font-size:13px; color:var(--dim); }
+  #extra summary.rt { font-size:22px; font-weight:800; color:var(--txt); cursor:pointer; padding:6px 0; }
   #extra details { margin-bottom:10px; } #extra li { margin:2px 0; }
+  .rl h4 { margin:12px 0 5px; font-size:13px; color:var(--txt); } .rl h4 small { font-weight:400; color:var(--dim); } .rl p { margin:4px 0; line-height:1.55; }
+  .rl .flow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; } .rl .flow span { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:6px 10px; color:var(--txt); } .rl .flow i { color:var(--dim); font-style:normal; }
+  .rl .acts { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; } .rl .ac { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:3px; } .rl .ac > b { color:var(--txt); font-size:14px; }
+  .rl .cls { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px; } .rl .cc { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; } .rl .cc.hy { border-color:var(--trk); }
+  .rl .ch { display:flex; align-items:center; gap:8px; } .rl .ch .tk { font-size:28px; line-height:1; } .rl .ch b { color:var(--txt); font-size:15px; } .rl .ch small { margin-left:auto; color:var(--dim); font-size:12px; }
+  .rl .st { display:flex; gap:12px; margin:6px 0; color:var(--dim); } .rl .st b { color:var(--txt); }
+  .rl .ab { display:flex; gap:5px; flex-wrap:wrap; margin-bottom:4px; } .rl .ab em { font-style:normal; font-size:12px; padding:2px 8px; border-radius:8px; background:#1f2a26; color:var(--ok); } .rl .ab em.no { background:#33232a; color:#ff8d98; text-decoration:line-through; }
+  .rl .hn { margin-top:6px; padding-top:6px; border-top:1px dashed var(--line); } .rl .note { margin-top:8px; }
   #log { font-size:13px; line-height:1.5; max-height:200px; overflow:auto; color:#c9cfdd; margin-top:6px; }
   @media (max-width: 760px){                   /* narrow screens: party above, board, enemies below */
-    #arena { flex-direction:column; }
+    #arena { flex-direction:column; height:auto; }
+    #stage { height:min(94vw, 62vh); flex:none; }
     .col { flex:0 0 auto; flex-direction:row; flex-wrap:wrap; justify-content:center; overflow:visible; }
     .col::before { display:none; } .col .side { flex:1 1 120px; }
   }
@@ -203,24 +232,61 @@
 <div id="result" class="screen"><h1 class="big" id="rtitle"></h1><p class="sub" id="rsub"></p><div class="btns" id="rbtns"></div></div>
 
 <div id="extra">
-<details><summary>전투 기록</summary><div id="log"></div></details>
 
-<details>
-  <summary>규칙 (구현 기준)</summary>
-  <ul>
-    <li>스테이지는 3개입니다. 1단계 3×3, 2단계 4×4, 3단계 5×5. 3단계를 클리어하면 게임이 끝납니다. 아군(<span class="v-np"></span>명)이 적 <span class="v-ne"></span>명과 싸웁니다. 능력치는 클래스별입니다(아군과 적이 같은 표를 씁니다): <span class="v-cls"></span>. 아군은 1번 하이브리드, 2번 원거리형, 3번 근접형이고, 적은 근접 추격자=근접형, 만능 전사=하이브리드, 원거리 저격수=원거리형입니다. 적을 모두 쓰러뜨리면 승리, 아군이 모두 쓰러지면 패배입니다. 아래 바에서(또는 지도에서 클릭해) 캐릭터를 골라 행동을 계획하세요.</li>
-    <li>매 라운드 모두가 AP <span class="v-ap"></span>만큼 행동을 계획합니다(3×3: 3, 4×4: 3, 5×5: 4). 적이 먼저 계획하고 그 계획이 지도에 공개됩니다. 번호가 붙은 반투명 말은 도착할 위치(이전 경유지는 유닛에 마우스를 올리거나 지금 지시 중인 캐릭터일 때 표시), 얇은 점선 호는 원거리 사격(번호 포함), 유닛 아이콘 옆의 작은 배지는 행동(👣 도착, ⚔️ 근접, 🛡️ 방어)과 순서입니다(아군은 왼쪽, 적은 오른쪽, 위에서 아래로 순서대로). 카드를 클릭하면 강조가 유지됩니다.</li>
-    <li>전투는 단계별로 진행됩니다. 모든 유닛의 1번째 행동이 동시에 실행되고, 이어서 2번째 행동... 한 단계 안에서는 방어 → 이동 → 공격 순입니다.</li>
-    <li>이동: 상하좌우 1칸당 AP 1(대각선 한 칸은 2), 남은 AP 한도 내에서 한 번에 멀리 — 갈 수 있는 범위는 마름모 모양입니다. 각 칸에 비용이 표시됩니다. 방어: AP 1, 그 단계에 맞는 공격 1회를 막습니다. <b>방어 충전:</b> 실제로 공격을 막으면 다음 라운드에만 AP +1(금색 점, 깜빡임 — 안 쓰면 사라짐). 최대 +1이며 반복 획득이 가능합니다.</li>
-    <li>근접: AP 1, 자신의 칸에 있는 적을 공격합니다. 근접형은 충돌을 일으키는 클래스라 원거리 공격이 없습니다.</li>
-    <li>원거리: AP 1+n (n = 목표까지 거리, 대각선도 1칸). 자기 칸은 목표로 삼을 수 없어 최소 2 AP이며, AP <span class="v-ap"></span>로는 최대 <span class="v-reach"></span>칸 거리까지 쏠 수 있습니다. 계획 시점의 위치를 기준으로 비용이 계산되고, 쏘는 순간 그 칸에 있는 적에게 맞습니다. 사격은 계획 때 고정됩니다.</li>
-    <li>모두 한 칸을 공유할 수 있지만, 한 칸에는 최대 4명까지입니다. 가득 찬 칸에 들어가려 하면 막혀서 제자리에 남고, 마지막 자리를 두고 경쟁하면 무작위로 한 명이 들어갑니다.</li>
-    <li>같은 단계에 같은 칸에서 서로 근접 공격하면 대결(충돌)이 벌어집니다. 큰 쪽이 작은 쪽에 균등 분할되어 각각 하나의 충돌이 됩니다. 칸이 확대되고 위에 클릭 프롬프트가 나타납니다(적 한 명당 3~6개 합산). ⚔️는 좌클릭, 🛡️는 우클릭이며, 제한 시간(기본 2초, 적이 2명 이상이면 2.5초) 안에 모두 눌러야 합니다. 시간이 다 되거나 두 번 틀리면 그 충돌에서 집니다. 이기면 아군 한 명당 한 번씩 적이 피해를 입고 밀려납니다. 지면 적 한 명마다 아군 중 무작위 한 명을 공격하고, 진 쪽만 인접 칸으로 밀려납니다(이긴 쪽은 칸 유지).</li>
-    <li>근접 피해를 입은 유닛은 무작위 인접 칸으로 밀려납니다(완전히 막은 경우 제외).</li>
-    <li>적은 서로 다르게 싸웁니다. <b>근접 추격자</b>: 목표를 쫓으며 근접·방어만 사용. <b>원거리 저격수</b>: 거리를 유지하며 사격, 가까워지면 먼저 물러난 뒤 방어나 근접. <b>만능 전사</b>(4×4 이상): 모든 행동을 쓰되 근접을 선호. 3×3은 추격자+저격수, 4×4는 추격자+만능 전사+저격수, 5×5는 저격수 1명 + 추격자/만능 전사 3~4명(항상 섞임)입니다.</li>
-    <li>공격은 한 유닛만 맞춥니다. 목표 칸에 적이 여럿이면 계획할 때 누구를 칠지 고릅니다. 피해량은 클래스별 근접·원거리 값이며(카드에 ⚔️/🏹로 표시, 방어는 가장 센 한 방을 막습니다) 적끼리는 서로 해치지 않습니다.</li>
-  </ul>
+<details open>
+  <summary class="rt">게임 규칙</summary>
+  <div class="rl">
+    <h4>목표</h4>
+    <p>적을 모두 쓰러뜨리면 승리, 아군이 모두 쓰러지면 패배입니다. 3×3, 4×4, 5×5의 세 단계를 모두 깨면 끝납니다.</p>
+
+    <h4>한 라운드</h4>
+    <div class="flow"><span>① 적이 계획을 공개</span><i>→</i><span>② 나도 AP <b class="v-ap"></b>만큼 계획</span><i>→</i><span>③ 모두 동시에 단계별 실행</span></div>
+
+    <h4>행동</h4>
+    <div class="acts">
+      <div class="ac"><b>👣 이동</b><span>다른 칸으로 옮깁니다. 멀리 갈수록 AP가 더 듭니다.</span></div>
+      <div class="ac"><b>⚔️ 근접 · AP 1</b><span>같은 칸에 있는 적을 공격합니다.</span></div>
+      <div class="ac"><b>🏹 원거리 · AP 2 이상</b><span>떨어진 칸을 공격합니다. 멀수록 AP가 더 듭니다.</span></div>
+      <div class="ac"><b>🛡️ 방어 · AP 1</b><span>그 단계의 공격 1회를 막습니다. 실제로 막으면 <b>다음 라운드 AP +1</b>을 받고, 그 이상은 쌓이지 않습니다.</span></div>
+    </div>
+
+    <h4>클래스 <small>(아군과 적이 같은 능력치를 씁니다)</small></h4>
+    <div class="cls">
+      <div class="cc">
+        <div class="ch"><span class="tk">💂</span><b>근접형</b><small>적: 🐗 🐺 🐻</small></div>
+        <div class="st"><span>HP <b class="v-melee-hp"></b></span><span>근접 <b class="v-melee-d"></b></span><span>원거리 <b class="v-melee-r"></b></span></div>
+        <div class="ab"><em>이동</em><em>근접</em><em class="no">원거리</em><em>방어</em></div>
+        <p>튼튼한 전위입니다. 붙어서 몰아치고, 여럿이 한 명에게 덤비면 더 어려운 대결을 만듭니다. 원거리 공격이 없어서 멀리 있는 상대는 쫓아가야 합니다.</p>
+      </div>
+      <div class="cc">
+        <div class="ch"><span class="tk">🧙</span><b>원거리형</b><small>적: 🐲 🦉</small></div>
+        <div class="st"><span>HP <b class="v-ranged-hp"></b></span><span>근접 <b class="v-ranged-d"></b></span><span>원거리 <b class="v-ranged-r"></b></span></div>
+        <div class="ab"><em>이동</em><em>근접</em><em>원거리</em><em>방어</em></div>
+        <p>멀리서 가장 강하게 쏘지만 체력이 낮고 근접이 약합니다. 붙잡히지 않게 거리를 유지하세요.</p>
+      </div>
+      <div class="cc hy">
+        <div class="ch"><span class="tk">🥷</span><b>하이브리드</b><small>적: 👹 👺 🧌</small></div>
+        <div class="st"><span>HP <b class="v-hybrid-hp"></b></span><span>근접 <b class="v-hybrid-d"></b></span><span>원거리 <b class="v-hybrid-r"></b></span></div>
+        <div class="ab"><em>이동</em><em>근접</em><em>원거리</em><em>방어</em></div>
+        <p>모든 행동을 쓸 수 있는 만능입니다. 가까우면 근접, 떨어져서는 원거리, 위험하면 방어처럼 상황에 맞게 고르세요. 어느 쪽도 가장 강하지는 않습니다.</p>
+        <p class="hn"><b>적 하이브리드는 지휘관입니다.</b> 2라운드부터 아군 한 명을 🎯표적으로 찍고(🚩지휘 중), 다른 적 최대 2명(➡️지휘 받음)이 그 표적을 함께 노립니다. 표적이 되면 카드와 토큰에 붉은 표시가 붙습니다.</p>
+      </div>
+    </div>
+    <p class="note">파티: 3×3은 하이브리드 1명, 4×4는 + 원거리형, 5×5는 + 근접형입니다.</p>
+
+    <h4>대결</h4>
+    <div class="flow"><span>같은 칸에서 서로 근접</span><i>→</i><span>⚔️ 좌클릭 · 🛡️ 우클릭을 순서대로</span><i>→</i><span>제한 시간 2초(적이 2명 이상이면 2.5초)</span></div>
+    <p>시간이 다 되거나 두 번 틀리면 집니다. 이기면 적이 피해를 입고 밀려나고, 지면 아군이 맞고 밀려납니다.</p>
+
+    <h4>알아 둘 것</h4>
+    <ul>
+      <li>한 번의 공격은 한 명만 맞힙니다. 목표 칸에 적이 여럿이면 계획할 때 고릅니다.</li>
+      <li>한 칸에는 최대 4명까지 들어갑니다.</li>
+      <li>근접 피해를 입으면 인접한 칸으로 밀려납니다.</li>
+    </ul>
+  </div>
 </details>
+<details><summary>전투 기록</summary><div id="log"></div></details>
 </div>
 
 <script>
@@ -257,7 +323,7 @@ const num = (key, d) => +Q.get(key) > 0 ? Math.floor(+Q.get(key)) : d;
 const numz = (key, d) => Q.has(key) && +Q.get(key) >= 0 ? Math.floor(+Q.get(key)) : d;   // like num() but 0 is allowed
 let N = 3, CFG = VERSIONS[3], AP = 3;   // set per stage by setStage()
 let stage = 1;
-const ICON = { move:'👣', melee:'⚔️', ranged:'🏹', guard:'🛡️', cmd:'📢' };
+const ICON = { move:'👣', melee:'⚔️', ranged:'🏹', guard:'🛡️', cmd:'🚩' };
 const CLASH_MAX_FAILS = 2;   // this many wrong clicks in one clash = you lose it
 const CLASH_TIME = 2000, CLASH_TIME_MULTI = 2500;   // ms for the whole clash (one clock); the longer one applies when the clash is against 2+ enemies. Running out = the clash is lost
 // Units are rebuilt every game: players p1..p3, enemies e1..e5. Enemy `clash` = how many click prompts a clash against it has (min..max);
@@ -309,6 +375,8 @@ function track(a, b){
 }
 
 let S, myPlans, foePlans, sel, mode, phase, pending = null, round = 1;
+let lastSel = null;   // the ally whose turn was last announced
+let strongTurn = null;   // the ally whose turn passed on by itself (strong highlight); a manual pick clears it
 let hoverU = null, picked = null, hoverCell = null, hoverLine = null, LINES = [];   // plan-overlay focus state
 let PAP = AP, PSHOOT = true;   // PSHOOT = plans may include ranged attacks (off for Melee Chasers). PAP = AP of the unit a plan is being generated for (base AP + its one-round guard bonus)   // phase: ai | plan | battle | over
 
@@ -347,7 +415,7 @@ function simulateStep(s, plans, i, clashFn = randClash, pre = null, seed = null)
   for (const k of ALL) if (alive(s,k) && plans[k]?.[i]) fire[k] = plans[k][i];
   if (!Object.keys(fire).length) return null;
   for (const k in fire) if (fire[k].t==='guard'){ s[k].g = true; log.push(`${UNITS[k].name}: 방어 자세.`); }
-  for (const k in fire) if (fire[k].t==='cmd') log.push(`${UNITS[k].name}: 📢 협공 지휘!`);      // the command itself has no effect on the board: it shaped the other enemies' plans
+  for (const k in fire) if (fire[k].t==='cmd') log.push(`${UNITS[k].name}: 🚩 협공 지휘!`);      // the command itself has no effect on the board: it shaped the other enemies' plans
   // Moves happen together, but a square holds at most CAP units: movers arrive in a random order and the late ones are blocked.
   const movers = shuffle(ALL.filter(k => fire[k]?.t==='move'));
   if (movers.length){
@@ -641,7 +709,7 @@ function prepareCommand(state){
 }
 // Plans for enemy k, shaped by its tactic style; `chosen` holds plans other enemies already committed to.
 // Each candidate plan is scored by simulating it against many guessed plans for every player character.
-// opt.cut = AP given up (the commander's 1 AP): the plans then start with the 📢 command action.
+// opt.cut = AP given up (the commander's 1 AP): the plans then start with the 🚩 command action.
 function aiPlan(state, k, chosen, opt = {}){ PAP = apOf(k, state) - (opt.cut || 0); PSHOOT = canShoot(k); try { return aiPlanCore(state, k, chosen, opt); } finally { PAP = AP; PSHOOT = true; } }
 function aiPlanCore(state, k, chosen, opt = {}){
   const gen = (u, fn) => { const old = [PAP, PSHOOT]; PAP = apOf(u, state); PSHOOT = canShoot(u); try { return fn(); } finally { [PAP, PSHOOT] = old; } };   // plan for u with u's own AP
@@ -798,7 +866,7 @@ const focused = k => k===hoverU || k===picked;
 function pick(k){
   if (phase!=='plan' || !alive(S,k)) return;
   if (picked===k) picked = null;
-  else { picked = k; if (isPlayer(k)){ sel = k; mode = null; pending = null; } }
+  else { picked = k; if (isPlayer(k)){ sel = k; mode = null; pending = null; strongTurn = null; } }   // a manual pick: plain highlight only
   render();
 }
 const segDist = (x, y, a, b) => { const dx = b.x-a.x, dy = b.y-a.y, L2 = dx*dx + dy*dy || 1, t = Math.max(0, Math.min(1, ((x-a.x)*dx + (y-a.y)*dy) / L2)); return Math.hypot(x - (a.x+t*dx), y - (a.y+t*dy)); };
@@ -962,8 +1030,8 @@ function paintTrack(i){
   setTrack((mode==='move' ? mtrack : track)(projPos(myPlans[sel], S[sel].pos), i));
 }
 
-// Command marks on the board: 🎯 on the commanded target, 📢 on the commander and the enemies that follow it
-const cmk = k => !CMD || !alive(S,k) ? '' : k===CMD.target ? '<i class="cmk">🎯</i>' : (k===CMD.cmdr || CMD.followers.includes(k)) ? '<i class="cmk">📢</i>' : '';
+// Command marks on the board: 🎯 (big, with a red ring) on the commanded target, 🚩 on the commander, ➡️ on the enemies that follow it
+const cmk = k => !CMD || !alive(S,k) ? '' : k===CMD.target ? '<i class="cmk tg">🎯</i>' : k===CMD.cmdr ? '<i class="cmk">🚩</i>' : CMD.followers.includes(k) ? '<i class="cmk">➡️</i>' : '';
 function render(flash=[], trail=[]){
   const planning = phase==='plan';
   if (planning && sel && !alive(S, sel)){ const old = sel; sel = PLAYERS.find(p => alive(S,p)); if (picked===old) picked = sel; }
@@ -985,13 +1053,19 @@ function render(flash=[], trail=[]){
   for (const k of ALL){
     const maxHp = maxHpOf(k), plan = (isPlayer(k) ? myPlans : foePlans)[k];
     $('hp_'+k).style.width = S[k].hp/maxHp*100 + '%';
-    const cmdTag = !CMD || !alive(S,k) ? '' : k===CMD.cmdr ? ' · 📢지휘' : CMD.followers.includes(k) ? ' · 📢따름' : k===CMD.target ? ' · 🎯표적' : '';
-    $('m_'+k).textContent = alive(S,k) ? `HP ${S[k].hp}/${maxHp}${S[k].g?' · 🛡':''}${isPlayer(k) && S[k].heat ? ` · 🎯견제 ${S[k].heat}` : ''}${cmdTag}` : '쓰러짐';
+    const cs = CMD ? Math.min(CMD_ROUNDS, round - CMD.issued + 1) : 0;                      // which of the command's rounds this is
+    const cmdTag = !CMD || !alive(S,k) ? '' : k===CMD.cmdr ? ` · <span class="nw">🚩지휘 중(${cs}/${CMD_ROUNDS})</span>` : CMD.followers.includes(k) ? ' · <span class="nw">➡️지휘 받음</span>' : k===CMD.target ? ' · <span class="nw">🎯표적</span>' : '';
+    $('m_'+k).innerHTML = alive(S,k) ? `HP ${S[k].hp}/${maxHp}${S[k].g?' · 🛡':''}${cmdTag}` : '쓰러짐';
     $('ap_'+k).innerHTML = alive(S,k) ? `AP ${pips(plan ? left(plan, k) : apOf(k), k)}${S[k].earn ? ' <span class="bpip pop" title="다음 라운드 AP +1">+●</span>' : ''}` : '';          // AP left to plan (enemies show what their plan spends)
     $('side_'+k).classList.toggle('dead', !alive(S,k));
+    $('side_'+k).classList.toggle('tgt', !!CMD && alive(S,k) && k===CMD.target);
     $('side_'+k).classList.toggle('on', planning && k===picked);
     $('side_'+k).classList.toggle('ord', planning && k===sel);
+    $('side_'+k).classList.toggle('turn', planning && k===sel && strongTurn===k);
+    $('side_'+k).classList.toggle('done', planning && isPlayer(k) && alive(S,k) && !!myPlans[k] && left(myPlans[k], k) === 0);   // out of AP: dimmed
   }
+  if (!planning) lastSel = null;
+  else if (sel && sel !== lastSel){ lastSel = sel; if (strongTurn === sel) announceTurn(sel); }   // only a natural hand-over (or a new round) gets the strong cue
   const apLeft = sel && myPlans[sel] ? left(myPlans[sel], sel) : 0;
   document.querySelectorAll('button.act').forEach(b => {
     b.classList.toggle('sel', mode===b.dataset.a);
@@ -1039,10 +1113,19 @@ function afterAttack(){
   if (c.length===1) a.tgt = c[0]; else if (c.length>1) pending = { i, c, u:sel, t:a.t };
 }
 // When the selected character is out of AP, jump to the next one that still has some.
+// Whose turn it is: the card flashes, and a label pops up on the board (not needed with a single ally).
+function announceTurn(k){
+  const card = $('side_' + k);
+  if (card){ card.classList.remove('turnflash'); void card.offsetWidth; card.classList.add('turnflash'); setTimeout(() => card.classList.remove('turnflash'), 1000); }
+  if (PLAYERS.length < 2) return;
+  let t = $('turntoast'); if (!t){ t = document.createElement('div'); t.id = 'turntoast'; $wrap0.appendChild(t); }
+  t.textContent = `▶ ${UNITS[k].name} 차례 · ${classOf(k).label}`; t.style.setProperty('--c', COL[k]);
+  t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+}
 function afterAction(){
   if (left(myPlans[sel], sel) > 0 || pending) return;
   const next = PLAYERS.filter(p => alive(S,p) && left(myPlans[p], p) > 0);
-  if (next.length){ const at = PLAYERS.indexOf(sel), old = sel; sel = next.find(p => PLAYERS.indexOf(p) > at) || next[0]; if (picked===old) picked = sel; }
+  if (next.length){ const at = PLAYERS.indexOf(sel), old = sel; sel = next.find(p => PLAYERS.indexOf(p) > at) || next[0]; if (picked===old) picked = sel; strongTurn = sel; }
 }
 function onCell(i, ev){
   if (phase==='plan' && !mode && !pending){          // click a character (token or ghost) to pin its full plan; a player token also selects it; click again to release
@@ -1327,10 +1410,18 @@ async function battle(){
   for (const k of ALL){ S[k].bonus = alive(S,k) && S[k].earn ? 1 : 0; S[k].earn = false; }   // a successful guard charges +1 AP for next round only
   round++; newRound();
 }
+// Command over: the commander / follower / target marks, tags and the target ring fade out, then a banner says so.
+async function endCommandFx(why){
+  document.querySelectorAll('.cmk, .meta .nw, .side.tgt').forEach(e => e.classList.add('out'));
+  document.querySelectorAll('.ic').forEach(ic => { if (ic.querySelector('.cmk')) ic.classList.add('cmout'); });
+  say('🚩 지휘 종료');
+  await sleep(650);
+  await banner('🚩 지휘 종료', why, 1100);
+}
 async function newRound(){
   phase = 'ai'; mode = null; pending = null; myPlans = {}; foePlans = {};
   PLAYERS.forEach(p => myPlans[p] = []); ENEMIES.forEach(e => foePlans[e] = []);
-  sel = PLAYERS.find(p => alive(S,p)); picked = sel;
+  sel = PLAYERS.find(p => alive(S,p)); picked = sel; strongTurn = sel; lastSel = null;
   say('적이 계획 중…'); render();
   await banner(round === 1 ? `${stage}단계` : `라운드 ${round}`, round === 1 ? `${N}×${N} · 라운드 1` : `${stage}단계 · ${N}×${N}`);
   await sleep(30);                                // let the screen update before the AI thinks
@@ -1338,8 +1429,9 @@ async function newRound(){
   const D = { round, ended:'', cm:null, tops:null, issued:false, per:{}, start:{} };   // debug record of this round's AI decisions (see the debug panel)
   if (CMD && (round - CMD.issued >= CMD_ROUNDS || !alive(S, CMD.cmdr) || !alive(S, CMD.target))){
     D.ended = round - CMD.issued >= CMD_ROUNDS ? '2라운드 경과' : !alive(S, CMD.cmdr) ? '지휘관 쓰러짐' : '표적 쓰러짐';
-    logLine(`📢 지휘 종료${!alive(S, CMD.cmdr) ? ` (${UNITS[CMD.cmdr].name} 쓰러짐)` : !alive(S, CMD.target) ? ` (표적 ${UNITS[CMD.target].name} 쓰러짐)` : ''}. 다음 라운드는 쿨다운.`);
-    CMD = null; cmdCool = round;
+    logLine(`🚩 지휘 종료${!alive(S, CMD.cmdr) ? ` (${UNITS[CMD.cmdr].name} 쓰러짐)` : !alive(S, CMD.target) ? ` (표적 ${UNITS[CMD.target].name} 쓰러짐)` : ''}. 다음 라운드는 쿨다운.`);
+    await endCommandFx(!alive(S, CMD.cmdr) ? `${UNITS[CMD.cmdr].name} 쓰러짐` : !alive(S, CMD.target) ? `표적 ${UNITS[CMD.target].name} 쓰러짐` : '두 라운드가 지났습니다');
+    CMD = null; cmdCool = round; render();
   }
   const first = {};                                                         // enemies already planned this round
   const cm = prepareCommand(S);
@@ -1357,8 +1449,8 @@ async function newRound(){
   for (const k of ALL) D.start[k] = alive(S,k) ? S[k].hp : 0;
   window.dbgRound?.(D);
   const cmdNew = !!CMD && CMD.issued === round;
-  if (CMD) logLine(`📢 ${UNITS[CMD.cmdr].name}의 협공 지휘 (${round - CMD.issued + 1}/${CMD_ROUNDS}라운드) — 표적: ${UNITS[CMD.target].name}, 따르는 적: ${names(CMD.followers.filter(e => alive(S,e)))}${cmdNew ? '' : ' (이어짐)'}`);
-  if (CMD) await banner(`📢 협공 지휘 ${round - CMD.issued + 1}/${CMD_ROUNDS}`, `표적: ${UNITS[CMD.target].name} · 지휘관: ${UNITS[CMD.cmdr].name}`, 1500);
+  if (CMD) logLine(`🚩 ${UNITS[CMD.cmdr].name}의 협공 지휘 (${round - CMD.issued + 1}/${CMD_ROUNDS}라운드) — 표적: ${UNITS[CMD.target].name}, 따르는 적: ${names(CMD.followers.filter(e => alive(S,e)))}${cmdNew ? '' : ' (이어짐)'}`);
+  if (CMD) await banner(`🚩 협공 지휘 중 (${round - CMD.issued + 1}/${CMD_ROUNDS})`, `표적: ${UNITS[CMD.target].name} · 지휘관: ${UNITS[CMD.cmdr].name}`, 1500);
   phase = 'plan';
   const bon = PLAYERS.filter(p => alive(S,p) && S[p].bonus);
   say(`라운드 ${round} — ` + (PLAYERS.length > 1 ? `각 캐릭터의 AP ${AP}만큼 계획하세요.` : `AP ${AP}만큼 계획하세요.`) + (bon.length ? ` ⚡ ${names(bon)}: 이번 라운드만 보너스 AP +1 — 안 쓰면 사라집니다!` : '')); render();
@@ -1394,7 +1486,7 @@ function setStage(st){
   PAP = AP;
   buildBoard(); layout(); buildTuning();
   setV('ap',AP); setV('reach',Math.max(0,AP-1));
-  setV('cls', CLASS_KEYS.map(c => `${CLASSES[c].label} HP ${CLASSES[c].hp}, 근접 ${CLASSES[c].dmg}, ${CLASSES[c].rdmg ? '원거리 ' + CLASSES[c].rdmg : '원거리 없음'}`).join(' / '));
+  for (const c of CLASS_KEYS){ setV(c + '-hp', CLASSES[c].hp); setV(c + '-d', CLASSES[c].dmg); setV(c + '-r', CLASSES[c].rdmg || '없음'); }   // the class numbers in the rules
   document.title = '예측 턴제 전투 ' + N + '×' + N;
   $('stagetag').textContent = `${stage}단계 · ${N}×${N}`;
 }
@@ -1469,7 +1561,7 @@ function showResult(won){
   window.dbgRound = D => {
     if (D.round === 1) E.rounds = [];
     let h = '', sum;
-    h += '<h4>📢 지휘 판정</h4>';
+    h += '<h4>🚩 지휘 판정</h4>';
     if (D.ended) h += `<div class="dim">직전 지휘 종료: ${D.ended} → 이번 라운드는 쿨다운</div>`;
     if (D.cm){
       const c = D.cm, t = D.tops;
@@ -1477,15 +1569,15 @@ function showResult(won){
       h += `<table><tr><th>아군</th><th>부상</th><th>견제</th><th>고립</th><th>도달</th><th>순환</th><th>합</th><th>확률</th></tr>`
         + c.rows.map(r => `<tr class="${r.p === c.target ? 'pick' : ''}"><td>${nm(r.p)}</td><td>${f2(r.wound)}</td><td>${f2(r.heat)}</td><td>${f2(r.iso)}</td><td>${f2(r.reach)}</td><td>${f2(r.rot)}</td><td>${f2(r.score)}</td><td>${Math.round(r.prob * 100)}%</td></tr>`).join('') + '</table>';
       h += `<div>계획 점수: 평소 ${f2(t.plain)} vs 지휘 ${f2(t.cmdRaw)} + 보너스 ${f2(t.bonus)} (따르는 적 ${c.followers.length}×${CMD_BASE} + 품질 ${f2(c.q)}×${CMD_Q}) = ${f2(t.cmd)} → <b class="${D.issued ? 'ok' : 'bad'}">${D.issued ? '지휘 발동 (AP 1 사용)' : '지휘 안 함'}</b></div>`;
-      sum = D.issued ? `📢 ${nm(c.cmdr)} 지휘 → 표적 ${nm(c.target)}` : '지휘 가능했으나 안 함';
+      sum = D.issued ? `🚩 ${nm(c.cmdr)} 지휘 → 표적 ${nm(c.target)}` : '지휘 가능했으나 안 함';
     } else if (CMD && CMD.issued !== D.round){
       h += `<div>지휘 진행 중 (${D.round - CMD.issued + 1}/${CMD_ROUNDS}): 지휘관 <b>${nm(CMD.cmdr)}</b> · 따르는 적 ${CMD.followers.map(nm).join(', ')} · 표적 <b>${nm(CMD.target)}</b> <span class="dim">(AP 소모 없음)</span></div>`;
-      sum = `📢 지휘 이어짐 (${nm(CMD.cmdr)} → ${nm(CMD.target)})`;
+      sum = `🚩 지휘 이어짐 (${nm(CMD.cmdr)} → ${nm(CMD.target)})`;
     } else { h += `<div class="dim">지휘 없음: ${D.why || '—'}</div>`; sum = '지휘 없음'; }
     h += '<h4>적 계획</h4><table><tr><th>적</th><th>태도 / 집중 표적</th><th>점수</th><th>계획</th></tr>';
     for (const k of ENEMIES){
       if (!alive(S, k)){ h += `<tr><td>${nm(k)}</td><td colspan="3" class="dim">쓰러짐</td></tr>`; continue; }
-      const d = D.per[k] || {}, role = CMD && k === CMD.cmdr ? '📢지휘관' : CMD && CMD.followers.includes(k) ? '📢따름' : '';
+      const d = D.per[k] || {}, role = CMD && k === CMD.cmdr ? '🚩지휘 중' : CMD && CMD.followers.includes(k) ? '➡️지휘 받음' : '';
       const mode = d.style === 'hybrid' ? (d.follow ? '' : d.hot ? '사격형 ' : '근접형 ') : '';
       const foc = d.hotP ? `${nm(d.hotP)} (겨냥 ${Math.round((d.aimP || 0) * 100)}%)` : '없음(거리로 판단)';
       h += `<tr><td>${nm(k)}<br><span class="dim">${STYLE_LABEL[d.style] || ''}</span></td><td>${role} ${mode}${d.follow ? '지휘 표적' : d.style === 'hybrid' ? '마무리꾼 표적' : d.style === 'sniper' ? '견제 표적' : ''}: ${foc}</td>`
