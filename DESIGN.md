@@ -346,7 +346,7 @@ The game is **visual first**: there are no plan-list text panels and no per-step
 
 - **Layout:** three columns. **Your party on the left**, the **board in the middle** (the biggest square that fits; animation and text sizes scale with it) and the **enemies on the right**. The **action buttons sit in a bar at the bottom** (이동 Move, 근접 Melee, 원거리 Ranged, 방어 Guard, 되돌리기, 초기화, **전투!**; buttons the remaining AP can't pay for are disabled).
 - **Unit cards** group each unit's **HP and AP together**: name, HP bar, HP number and AP dots. Filled dots are AP still unplanned; an enemy's dots show what its revealed plan spends. A player card also shows `🎯견제 n` when that character has heat (§4.5). Click any card (or the character on the map) to pick it; the picked card is highlighted. On narrow screens the columns move above and below the board.
-- **Board:** icons (real tokens first, then ghosts) sit on **fixed positions that depend only on how many allies and enemies are on the square**, never on badges: allies left of the centre, enemies right, each team a column whose spacing grows with the tallest badge column (so badges don't pile onto each other) but never beyond keeping the icons inside the square, centred on the square's true centre (a lone side is centred; 1 vs 1 is a pair; **2 vs 2 is an exact 2×2 grid**; 1 vs 3 and 3 vs 1 are a single icon facing a column of three). At most 4 + 4 = 8 icons, because the cap of 4 holds both now and at the end of the round. Badges are **overlays** around the icons and are allowed to overflow the square; they never move an icon. The square's name label (A1, B2…) is an overlay too. Plans are drawn like this:
+- **Board:** icons (real tokens first, then ghosts) sit on **fixed positions that depend only on how many allies and enemies are on the square**, never on badges: allies left of the centre, enemies right, in the layouts described under *Square layouts* below. At most 4 + 4 = 8 icons, because the cap of 4 holds both now and at the end of the round. Badges are **overlays** around the icons and are allowed to overflow the square; they never move an icon. The square's name label (A1, B2…) is an overlay too. Plans are drawn like this:
   - **Move → ghost token** where the unit will end up, a faded copy of its icon with a dashed ring, plus a **`n👣` badge = the step it arrives**. No path is drawn. Only the **final destination** is shown all the time; **earlier stops** (fainter, numbered) appear for focused units.
   - **Ranged → a thin, dashed, translucent arc bending upward like a parabola** (a symbol for "shot through the air", not always an arrow; it also keeps the line from covering the character at the landing square; never heavy, even when brightened) from the **centre of the shooter's icon** (its real token, or the ghost for the stop it fires from; it starts just outside the icon) to the **centre of the icon of the opponent expected on the target square at that step** (or the square centre if nobody is expected). It ends in an arrowhead and a **crosshair ring centred on that icon**; landing squares get a faint red tint. The shot's step badge (`n🏹`) also sits in the shooter's own **badge column** like every other action, and a **numbered pill on the middle of the arc** shows which step the shot is. Several shots by one unit at the same square **fan out**: each later step bends higher, so every shot stays a separate arc with its own number and you can tell which step goes where. A line **brightens** when its shooter, the line itself or its landing square is focused or hovered. Lines never block clicks. A stop that fires a shot always shows its ghost, so every line starts at a visible icon.
   - **Badge columns (move arrival `n👣`, melee `n⚔️`, guard `n🛡️`, ranged `n🏹`):** one badge style for everything (coloured pill, step number, then icon), attached **beside the unit's icon**: a column on the **left of allies** and on the **right of enemies**, stacked **top to bottom in turn order**. They sit by its ghost token, or by its real token when it acts before moving. A stop that carries an action always shows its ghost, even an earlier one. **Cap warning:** if more units are planned to arrive at a square on one step than it has room for (cap 4), those arriving ghosts get a **red dashed outline** with a glow (the arrivals compete for the free places in a random order, so any of them may be the one that is blocked).
@@ -355,6 +355,30 @@ The game is **visual first**: there are no plan-list text panels and no per-step
 - **Below the first screen:** a collapsible **Battle log** and the **Rules** section.
 - **Tuning** (⚙ 조정, collapsed at the top): stage links 3×3 / 4×4 / 5×5, AP and, for each class, HP / melee damage / ranged damage, with 적용/초기화. Settings travel in the page address (e.g. `?n=4&ap=3&melee_hp=10`). Permanent defaults live in the script: `VERSIONS` (AP per board size) and `CLASS_DEF` (the class table).
 - **Screens:** main menu, stage/round banners and result screens (see Game flow in §2) are full-screen overlays above the board. The right-click context menu is blocked during the whole battle, so the last right-click of a clash can't open the browser menu.
+
+### Square layouts (icons and badges)
+
+Where icons and badge columns go depends only on how many allies and enemies share the square (at most 4 units in total; real tokens and ghosts are counted alike). Figures for all 13 combinations: [4 badges](docs/square-layouts-4.svg), [5 badges](docs/square-layouts-5.svg).
+
+![Square layouts with 4 badges per unit](docs/square-layouts-4.svg)
+
+| Square | Icons | Badges |
+|---|---|---|
+| 1 unit alone | centred | beside the icon: allies' on the left, enemies' on the right |
+| 2 of one camp, no opponent | a vertical pair, centred | same sides; the upper column is nudged up and the lower down so the two don't touch |
+| 3 of one camp, no opponent | a bracket arc, "(" for allies and ")" for enemies, middle unit outermost | the top and bottom units' columns nudged outward |
+| 4 enemies, no allies | a 2×2 grid | the left column's badges on the **left**, the right column's on the right (the one exception to "enemies on the right") |
+| 1 vs 1 | one on each side | allies left, enemies right |
+| 2 vs 1, 1 vs 2, 2 vs 2 | each camp a vertical pair on its own side | outward, columns nudged apart as above |
+| 3 vs 1, 1 vs 3 | the trio as a bracket arc around the lone unit, middle one outermost, so it reads as surrounded | top and bottom columns nudged outward |
+
+- **Nudging:** always a little (8% of the square for a trio's top and bottom), and as much as it takes for neighbouring badge columns not to overlap, at most half a square. Icon positions never depend on badges.
+- **Badge count:** at most the unit's AP for the round: up to 4 (3 + guard charge) on 3×3 and 4×4 and **5 (4 + guard charge) on 5×5**. With **5 badges a column folds into two** (3 + 2), the first column next to the icon.
+- **Gap:** badges keep a small gap (about 6 px at the normal size) from the icon.
+- **Rare case:** 5 or more icons of one camp in a square (real tokens plus ghosts) fall back to a plain column.
+- **Checked in the game** (5×5, all 13 combinations, 4 and 5 badges): no overlaps; badge columns stick out of the square at most about 32 px vertically with 4 badges and about 10 px with 5, and up to about 55 px sideways.
+
+![Square layouts with 5 badges per unit](docs/square-layouts-5.svg)
 
 ### Animations
 

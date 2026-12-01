@@ -65,7 +65,8 @@
   @keyframes fl { 0%{background:#ff5c6c88} 100%{background:var(--panel)} }
   .tok { position:relative; display:inline-block; line-height:1; }
   /* Icon positions depend ONLY on how many allies / enemies are on the square, never on badges (badges are overlays that may overflow the square):
-     allies left of the centre, enemies right, each team a column on a fixed grid pitch; a lone side is centred. 2 vs 2 is a 2x2 grid. */
+     allies left of the centre, enemies right, each team a column on a fixed grid pitch; a lone side is centred. 2 vs 2 is a 2x2 grid; 1 vs 3 / 3 vs 1 put the three in a bracket-shaped arc around the lone unit
+     (the badges of the top and bottom ones are nudged further up / down by --bp so they don't cover the middle one). */
   .stack { position:absolute; inset:0; pointer-events:none; }
   .sc { display:contents; }
   .stack .tok, .stack .gh { position:absolute; width:1.1em; height:1.1em; margin:-.55em 0 0 -.55em; display:flex; align-items:center; justify-content:center; line-height:1; pointer-events:auto; }
@@ -74,8 +75,10 @@
   .gh.risky .ic { outline:2px dashed #ff3b4e; outline-offset:1px; box-shadow:0 0 6px #ff3b4e; }   /* may be blocked: the square is too full at that step */
   .gh.mid { opacity:.28; } .gh.mid .ic { outline-width:1px; }
   /* badge column beside an icon: allies on its left, enemies on its right, stacked top to bottom by turn number */
-  .abs { position:absolute; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:1px; white-space:nowrap; z-index:2; pointer-events:none; }
-  .abs.L { right:calc(100% - .12em); align-items:flex-end; } .abs.R { left:calc(100% - .12em); align-items:flex-start; }
+  .abs { position:absolute; top:50%; transform:translateY(calc(-50% + var(--bp, 0em))); display:flex; flex-direction:column; gap:1px; white-space:nowrap; z-index:2; pointer-events:none; }
+  .abs.w2 { display:grid; grid-auto-flow:column; grid-template-rows:repeat(var(--rows), auto); column-gap:2px; align-items:start; justify-items:start; }   /* 5 badges: two columns (3 + 2), the first one next to the icon */
+  .abs.w2.L { direction:rtl; justify-items:end; } .abs.w2 .ab { direction:ltr; }
+  .abs.L { right:calc(100% + .4em); align-items:flex-end; } .abs.R { left:calc(100% + .4em); align-items:flex-start; }   /* a small gap between the icon and its badges */
   .ab { font-style:normal; font-size:max(10px, .55em); line-height:1; font-weight:800; background:var(--c); color:#10131a; border-radius:7px; padding:1px 4px; }
   .gm { position:absolute; left:0; right:0; bottom:3%; text-align:center; font-size:.5em; color:var(--dim); }
   .cell.tgt { box-shadow:inset 0 0 0 2px rgba(255,92,108,.38); }
@@ -784,7 +787,7 @@ function buildCards(){
 // A move shows as a ghost token where the unit will stand: always the final destination (numbered with the step it arrives), and the earlier
 // destinations (fainter, numbered) only for focused units or while "All steps" is on. A ranged shot is a thin translucent line from the firing
 // square to the landing square with the step number near the landing end; it brightens when its shooter, the line, or its landing square is focused.
-const badgeCol = (k, list) => `<span class="abs ${isPlayer(k) ? 'L' : 'R'}">${list.slice().sort((a, b) => a.n - b.n).map(a => `<i class="ab" style="--c:${COL[k]}">${a.n}${ICON[a.t]}</i>`).join('')}</span>`;
+const badgeCol = (k, list) => `<span class="abs ${isPlayer(k) ? 'L' : 'R'}${list.length >= 5 ? ' w2' : ''}" style="--rows:${Math.ceil(list.length / 2)}">${list.slice().sort((a, b) => a.n - b.n).map(a => `<i class="ab" style="--c:${COL[k]}">${a.n}${ICON[a.t]}</i>`).join('')}</span>`;
 const focused = k => k===hoverU || k===picked;
 // One character can be picked at a time (player or enemy): its full route stays shown until you click it again or pick someone else.
 // Picking one of your characters also makes it the one you are ordering (`sel`); picking an enemy leaves `sel` alone, so you can still give orders.
@@ -845,7 +848,24 @@ function drawPlans(){
     const need = items => Math.max(.23, ...items.map(it => ((it.querySelector('.abs') || {}).offsetHeight || 0) / cw + .03));
     const pitchOf = items => items.length > 1 ? Math.min(need(items), .72 / (items.length - 1)) : 0, pitch = Math.max(pitchOf(A), pitchOf(E));
     const place = (items, x) => { const n = items.length; items.forEach((it, q) => { it.style.left = (50 + x*100) + '%'; it.style.top = (50 + (q - (n-1)/2) * (n > 1 ? pitch : 0) * 100) + '%'; }); };
-    place(A, both ? -.16 : 0); place(E, both ? .16 : 0);
+    // Layouts by how many allies / enemies share the square (the lone unit sits on its own side, groups bend into a bracket facing the other camp):
+    //  1: centred (or beside the opposing group); 2: a pair above/below each other; 3: a bracket "(" / ")" with the middle one outermost; 4 (one camp only): a 2x2 grid
+    //  whose left column keeps its badges on the left. Badge columns of units above the middle are nudged up, those below down, by exactly what it takes to clear their neighbours.
+    [...A, ...E].forEach(it => it.style.removeProperty('--bp'));
+    const hOf = it => ((it.querySelector('.abs') || {}).offsetHeight || 0), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const setSide = (it, sd) => { const ab = it.querySelector('.abs'); if (ab){ ab.classList.toggle('L', sd === 'L'); ab.classList.toggle('R', sd === 'R'); } };
+    const put = (it, xf, yf, bp, sd) => { it.style.left = (50 + xf * 100) + '%'; it.style.top = (50 + yf * 100) + '%'; if (bp) it.style.setProperty('--bp', bp + 'px'); setSide(it, sd); };
+    const layTeam = (items, m, side) => {
+      const n = items.length, sd = side < 0 ? 'L' : 'R', Hg = Math.max(0, ...items.map(hOf)), def = sp => Math.max(0, Hg + 2 - sp);
+      if (n === 1) put(items[0], side * (m === 3 ? .22 : m > 0 ? .16 : 0), 0, 0, sd);
+      else if (n === 2){ const s = clamp(Math.max(.04 * cw, def(.34 * cw) / 2), 0, .5 * cw), x = side * (m > 0 ? .16 : 0); put(items[0], x, -.17, -s, sd); put(items[1], x, .17, s, sd); }
+      else if (n === 3){ const dy = .30, s = clamp(Math.max(.08 * cw, def(dy * cw)), 0, .5 * cw), mid = side * (m > 0 ? .20 : .07), end = side * (m > 0 ? .07 : -.07);
+        put(items[0], end, -dy, -s, sd); put(items[1], mid, 0, 0, sd); put(items[2], end, dy, s, sd); }
+      else if (n === 4){ const s = clamp(Math.max(.04 * cw, def(.34 * cw) / 2), 0, .5 * cw);
+        items.forEach((it, q) => { const c = q % 2 ? 1 : -1, top = q < 2; put(it, c * .17, top ? -.17 : .17, top ? -s : s, c < 0 ? 'L' : 'R'); }); }
+      else { const x = side * (m > 0 ? .16 : 0); items.forEach((it, q) => { it.style.left = (50 + x * 100) + '%'; it.style.top = (50 + (q - (n-1)/2) * pitch * 100) + '%'; setSide(it, sd); }); }   // 5+ (rare: ghosts on top of real tokens): a plain column
+    };
+    layTeam(A, E.length, -1); layTeam(E, A.length, 1);
     el.classList.toggle('tgt', targets.has(i));
   });
   LINES = [];
