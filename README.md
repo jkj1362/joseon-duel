@@ -21,7 +21,7 @@ The interface is in Korean. A main menu leads into three stages (3×3, 4×4, 5×
 - **Heat:** every ranged shot adds 1 heat to the shooter and moving removes heat equal to the AP spent; at 2+ heat the Sniper (and the Hybrid, who also weighs wounded and isolated characters) focus that character, at 3+ strongly. Chasers go for whoever is closest.
 - **Hybrid Fighter = enemy leader:** from round 2 it can spend 1 AP on a **Joint Command** (📢): for 2 rounds up to 2 other enemies focus one player (🎯), chosen by HP, heat, isolation and reachability. A 1-round cooldown follows, shared by all Hybrids. Kill the commander to end it early.
 - When melee strikes meet on a square they **clash**: a click minigame (left click ⚔️, right click 🛡️) decides who wins; the losing side is thrown clear.
-- On the board, moves show as numbered ghost tokens, melee / guard / ranged as numbered badges beside the unit, and shots as thin arcs. Several shots at the same square fan out into separate arcs, each with its step number. Hover or click a character to see its full route; Shift toggles "all steps".
+- On the board, moves show as numbered ghost tokens, melee / guard / ranged as numbered badges beside the unit, and shots as thin arcs. Several shots at the same square fan out into separate arcs, each with its step number. Hover or click a character to see its full route.
 
 Design documents: [DESIGN.md](DESIGN.md) (English), [DESIGN.ko.md](DESIGN.ko.md) (한국어).
 
