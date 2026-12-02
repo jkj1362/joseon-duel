@@ -1463,6 +1463,8 @@ function runClash(clash){
         + `<div class="crow">${seq.map((s, j) => `<div class="ci ${marks[j] || (j===idx && !note.includes('—') ? 'cur' : '')}"><span class="ic">${s==='L' ? '⚔️' : '🛡️'}</span>${MOUSE(s)}</div>`).join('')}</div>`
         + (ready && !done ? '<div class="ctimer"><i></i></div>' : '')
         + `<div class="miss">${note}</div>`;
+      const cr = row.querySelector('.crow'), tb = row.querySelector('.ctimer');
+      if (cr && tb) tb.style.width = cr.offsetWidth + 'px';                       // the bar is as long as the row of prompts: more prompts = a longer bar = the same time looks faster
       if (ready && !done) barAnim();
     };
     say('대결!!'); draw('준비…');
