@@ -193,7 +193,7 @@
   #result.win .big { color:var(--ok); } #result.lose .big { color:#ff5c6c; }
   #banner { position:fixed; inset:0; z-index:80; display:none; flex-direction:column; align-items:center; justify-content:center; gap:8px; pointer-events:none; background:rgba(10,12,18,.55); }
   #banner .bt { font-size:clamp(34px, 8vw, 68px); font-weight:800; letter-spacing:2px; }
-  #banner .bs { font-size:clamp(15px, 3vw, 22px); color:var(--trk); }
+  #banner .bs { font-size:clamp(15px, 3vw, 22px); color:var(--trk); text-align:center; }
   #extra { max-width:900px; margin:0 auto; padding:6px 14px 30px; font-size:13px; color:var(--dim); }
   #extra summary.rt { font-size:22px; font-weight:800; color:var(--txt); cursor:pointer; padding:6px 0; }
   #extra details { margin-bottom:10px; } #extra li { margin:2px 0; }
@@ -1554,7 +1554,7 @@ async function battle(){
   const won = teamDown(S, ENEMIES), lost = teamDown(S, PLAYERS);
   if (won || lost){
     phase = 'over'; render();
-    say(won && lost ? '무승부 — 실패' : won ? '승리! 🎉' : '패배…');
+    say(won && lost ? '무승부 — 실패' : won ? '승리! 🎉' : '패배');
     await sleep(900);
     showResult(won && !lost);
     return;
@@ -1575,7 +1575,8 @@ async function newRound(){
   PLAYERS.forEach(p => myPlans[p] = []); ENEMIES.forEach(e => foePlans[e] = []);
   sel = PLAYERS.find(p => alive(S,p)); picked = sel; strongTurn = sel; lastSel = null;
   say('적이 계획 중…'); render();
-  await banner(round === 1 ? `${stage}단계` : `라운드 ${round}`, round === 1 ? `${N}×${N} · 라운드 1` : `${stage}단계 · ${N}×${N}`);
+  if (skipRoundBanner) skipRoundBanner = false;     // straight after the tutorial: its 승리 overlay already led into this round
+  else await banner(round === 1 ? `${stage}단계` : `라운드 ${round}`, round === 1 ? `${N}×${N} · 라운드 1` : `${stage}단계 · ${N}×${N}`);
   await sleep(30);                                // let the screen update before the AI thinks
   // Joint Command (Hybrid Fighter): first end an expired / broken command, then let a Hybrid decide whether to issue a new one. The commander plans first.
   const D = { round, ended:'', cm:null, tops:null, issued:false, per:{}, start:{} };   // debug record of this round's AI decisions (see the debug panel)
@@ -1640,6 +1641,7 @@ function setStage(st){
   document.title = '예측 턴제 전투 ' + N + '×' + N;
   $('stagetag').textContent = `${stage}단계 · ${N}×${N}`;
 }
+let skipRoundBanner = false;
 function startStage(st){
   hide('menu'); hide('result');
   setStage(st); newGame();
@@ -1728,13 +1730,15 @@ function tutLesson(){                                   // start the next lesson
   say(`레슨 ${TUT.idx + 1}/${LESSONS.length} — AP ${APD(apOf('p1'))}만큼 계획하세요.` + (S.p1.bonus ? ` ⚡ 방어 충전으로 이번 라운드만 보너스 AP${APD(1)} +${APD(1, true)}!` : ''));
   tutCoach(); render();
 }
-function startTutorial(only = false){                    // only: the tutorial-only path from the menu (it ends back in the menu instead of starting stage 1)
+async function startTutorial(only = false){                    // only: the tutorial-only path from the menu (it ends back in the menu instead of starting stage 1)
   hide('menu'); hide('result'); hide('banner'); $('extra').style.display = 'none';   // the rules are not shown during the tutorial (it teaches the same things); they appear with the real game
   setStage(1);
   buildUnits(1, ['hybrid'], ['hybrid']); buildCards();
   S = { p1:{ pos:SQ('A2'), hp:maxHpOf('p1'), g:false, bonus:0, earn:false, heat:0 }, e1:{ pos:SQ('C2'), hp:maxHpOf('e1'), g:false, bonus:0, earn:false } };   // the only placement of the whole tutorial
   round = 1; cmdReset(); TUT = { idx:0, lesson:null, only };
   $('fight').textContent = '작전 개시!'; $('fight').onclick = tutFight;
+  await banner('전투가 시작됩니다', '');                           // a title-only overlay first, like the one between rounds
+  if (!TUT) return;                                      // left for the menu meanwhile
   tutLesson();
 }
 function tutFight(){                                    // check the plan against the lesson's goal before the fight starts
@@ -1748,14 +1752,14 @@ function tutFight(){                                    // check the plan agains
 }
 async function tutAfterBattle(){
   const l = TUT.lesson, last = TUT.idx >= LESSONS.length - 1;
-  await banner(last ? '튜토리얼 완료!' : '잘했어요!', last ? (TUT.only ? '메인 메뉴로 돌아갑니다' : '이제 진짜 전투입니다.<br>게임 규칙이 추가되어, 화면 아래에서 볼 수 있어요.') : l.done, last ? (TUT.only ? 1800 : 3600) : 1700);   // a longer beat before round 1, with the news about the rules
+  await banner(last ? '승리!' : '잘했어요!', last ? (TUT.only ? '메인 메뉴로 돌아갑니다' : '적이 증원되었습니다.<br>진짜 전투가 시작됩니다.') : l.done, last ? (TUT.only ? 1800 : 3600) : 1700);   // a longer beat before round 1, with the news about the rules
   for (const k of ALL){ S[k].bonus = alive(S,k) && S[k].earn ? 1 : 0; S[k].earn = false; }   // a successful guard charges +1 AP for the next lesson
   if (last) return endTutorial();
   TUT.idx++; tutLesson();
 }
 function endTutorial(){                                 // finished (there is no skipping): remember it, then start the real game (or, on the tutorial-only path, go back to the menu)
   const only = TUT && TUT.only; tutMark(); TUT = null; $('coach').classList.remove('show');
-  if (only) showMenu(); else { $('extra').style.display = ''; startStage(1); ruleHint(); }
+  if (only) showMenu(); else { $('extra').style.display = ''; skipRoundBanner = true; startStage(1); ruleHint(); }
 }
 // after the tutorial: a note at the bottom of the screen and a pulsing "게임 규칙" heading say that the rules can be read below
 function ruleHint(){
@@ -1776,7 +1780,7 @@ function showResult(won){
     $('rtitle').textContent = '게임 클리어!'; $('rsub').textContent = `모든 단계를 클리어했습니다. 수고하셨습니다!`;
     add('처음부터 다시 (1단계)', () => startStage(1)); add('메인 메뉴', showMenu, true);
   } else {
-    $('rtitle').textContent = '패배…'; $('rsub').textContent = `${stage}단계에서 쓰러졌습니다. 다시 도전해 보세요.`;
+    $('rtitle').textContent = '패배'; $('rsub').textContent = `${stage}단계에서 쓰러졌습니다. 다시 도전해 보세요.`;
     add('다시 도전', () => startStage(stage)); add('메인 메뉴', showMenu, true);
   }
   show('result');
