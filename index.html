@@ -161,6 +161,12 @@
   button.act:hover:not(:disabled), button.sm:hover:not(:disabled) { background:#343b50; }
   button.act.sel { border-color:var(--ok); }
   button:disabled { opacity:.4; cursor:not-allowed; }
+  /* the action buttons sit on a 4-column grid: the four actions on the first row, 되돌리기 / 초기화 / 작전 개시(two columns wide) on the second */
+  #bar > .btns { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; width:min(100%, 640px); }
+  #bar > .btns button { width:100%; height:62px; box-sizing:border-box; margin:0; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; }
+  #bar > .btns button.act { padding:0 6px; font-size:17px; }
+  #bar > .btns button.sm { padding:0 6px; font-size:17px; }
+  #bar > .btns #fight { grid-column:span 2; padding:0 6px; font-size:20px; }
   #fight { background:var(--you); color:#06101c; font-weight:700; border:0; border-radius:10px; padding:12px 26px; font-size:17px; cursor:pointer; }
   #fight:disabled { background:#2a3040; color:var(--txt); }
   #stagetag { font-size:13px; color:var(--dim); }
