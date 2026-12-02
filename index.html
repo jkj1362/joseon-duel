@@ -178,6 +178,8 @@
   .bigbtn, .screen .btns button { background:var(--you); color:#06101c; font-weight:700; border:0; border-radius:12px; padding:14px 34px; font-size:20px; cursor:pointer; }
   .screen .btns button.alt { background:#2a3040; color:var(--txt); }
   .bigbtn:hover, .screen .btns button:hover { filter:brightness(1.12); }
+  #tips .tcards { display:flex; flex-wrap:wrap; gap:12px; justify-content:center; max-width:760px; text-align:left; } #tips .tcards .ccard { width:300px; }
+  #tips .tfoot { font-size:13px; color:var(--dim); }
   #rulehint { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60; background:#10131a; border:2px solid var(--trk); color:var(--txt); padding:8px 18px; border-radius:20px; font-size:14px; font-weight:700; pointer-events:none; opacity:0; }
   #rulehint.show { animation:rhint 9s ease-out forwards; }
   @keyframes rhint { 0% { opacity:0; transform:translate(-50%,10px); } 5%,88% { opacity:1; transform:translate(-50%,0); } 100% { opacity:0; } }
@@ -186,8 +188,9 @@
   .bigbtn[data-tip] { position:relative; }
   .bigbtn[data-tip]:hover::after { content:attr(data-tip); position:absolute; top:calc(100% + 10px); left:50%; transform:translateX(-50%); white-space:nowrap; background:#10131a; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:6px 12px; font-size:13px; font-weight:400; box-shadow:0 6px 20px #000a; z-index:5; pointer-events:none; }
   /* tutorial: coach panel above the board, pulsing hints on the buttons / squares to use, locked buttons dimmed */
-  #coach { display:none; align-items:center; gap:14px; background:var(--panel); border:2px solid var(--trk); border-radius:12px; padding:8px 14px; margin:0 auto; max-width:760px; width:100%; }
-  #coach.show { display:flex; }
+  #coach { display:none; align-items:center; gap:14px; box-sizing:border-box; background:var(--panel); border:2px solid var(--trk); border-radius:12px; padding:8px 14px; margin:0 auto; max-width:760px; width:100%; }
+  #coach.on { display:flex; visibility:hidden; min-height:var(--coachh, 130px); }   /* the tutorial reserves the panel's space for its whole length, so the screen never jumps */
+  #coach.on.show { visibility:visible; } #coach.dim { opacity:.4; }
   #coach .cp { font-size:12px; letter-spacing:2px; color:var(--trk); white-space:nowrap; text-align:center; line-height:1.3; }
   #coach .cbody { flex:1; display:flex; flex-direction:column; gap:2px; font-size:13px; line-height:1.5; } #coach .ct { font-size:15px; }
   #coach .cx { color:#c9cfdd; } #coach .cf { font-style:normal; color:#ff8d98; min-height:0; } #coach .cf:empty { display:none; }
@@ -299,6 +302,7 @@
   <button class="bigbtn" id="startgame">게임 시작</button>
   <button class="bigbtn alt2" id="tutbtn" style="display:none" data-tip="튜토리얼만 진행합니다. 끝나면 메인 메뉴로 돌아옵니다.">튜토리얼</button>
 </div>
+<div id="tips" class="screen" style="display:none;z-index:85;background:rgba(10,12,18,.88)"><h2 class="big" style="font-size:clamp(26px,5vw,40px)">새로 등장하는 적</h2><div class="tcards"></div><div class="tfoot">아군·적 아이콘과 카드에 마우스를 올리면 같은 안내를 볼 수 있습니다.</div><button class="bigbtn" id="tipsok">확인</button></div>
 <div id="banner"><div class="bt"></div><div class="bs"></div></div>
 <div id="result" class="screen"><h1 class="big" id="rtitle"></h1><p class="sub" id="rsub"></p><div class="btns" id="rbtns"></div></div>
 
@@ -900,10 +904,10 @@ const clsTag = k => { const c = classOf(k); return `${c.label} · ⚔️${c.dmg}
 // The class info card: in the rules (c only) and as the tooltip when hovering a unit (o.unit): its token, name, HP, damage, which actions it can use, and what it is for.
 function classCardHTML(c, o = {}){
   const d = CLASSES[c], u = o.unit, t = CLASS_TEXT[c], tok = u ? UNITS[u].tok : TOK.ally[c][0];
-  const sub = u ? `${UNITS[u].name} · HP ${S[u].hp}/${d.hp}` : `적: ${TOK.enemy[c].join(' ')}`;
+  const sub = o.tip ? d.label : u ? `${UNITS[u].name} · HP ${S[u].hp}/${d.hp}` : `적: ${TOK.enemy[c].join(' ')}`;
   const chip = (n, no) => `<em${no ? ' class="no"' : ''}>${n}</em>`;
   const note = t.note && (!u || isEnemy(u)) ? `<p class="chn">${t.note}</p>` : '';
-  return `<div class="ccard${c === 'hybrid' ? ' hy' : ''}"><div class="chead"><span class="tk">${tok}</span><b>${d.label}</b><small>${sub}</small></div>`
+  return `<div class="ccard${c === 'hybrid' ? ' hy' : ''}"><div class="chead"><span class="tk">${tok}</span><b>${o.tip ? UNITS[u].name : d.label}</b><small>${sub}</small></div>`
     + `<div class="cstat"><span>HP <b>${d.hp}</b></span><span>근접 <b>${d.dmg}</b></span><span>원거리 <b>${d.rdmg || '없음'}</b></span></div>`
     + `<div class="abl">${chip('이동')}${chip('근접')}${chip('원거리', !d.rdmg)}${chip('방어')}</div><p>${t.desc}</p>${note}</div>`;
 }
@@ -1200,10 +1204,10 @@ function render(flash=[], trail=[]){
   document.querySelectorAll('button.act').forEach(b => {
     b.classList.toggle('sel', mode===b.dataset.a);
     b.disabled = !planning || apLeft < (b.dataset.a==='ranged' ? 2 : 1) || !!pending;   // ranged costs at least 2 AP
-    const nowOk = TUT ? (TUT.lesson.seq[myPlans.p1 ? myPlans.p1.length : 0] || []) : null;   // tutorial: only the action of the slot being planned (the order is fixed by the lesson)
+    const nowOk = TUT ? (TUT.lesson.free ? ['move', 'melee', 'ranged', 'guard'] : (TUT.lesson.seq[myPlans.p1 ? myPlans.p1.length : 0] || [])) : null;   // tutorial: only the action of the slot being planned (the order is fixed by the lesson)
     const locked = !!TUT && !nowOk.includes(b.dataset.a);
     if (locked) b.disabled = true;
-    b.classList.toggle('locked', locked); b.title = locked ? (TUT.lesson.seq.length > (myPlans.p1 ? myPlans.p1.length : 0) ? '지금은 쓰지 않아요' : '다 짰어요. 작전 개시!를 누르세요') : '';
+    b.classList.toggle('locked', locked); b.title = locked ? (TUT.lesson.seq && TUT.lesson.seq.length > (myPlans.p1 ? myPlans.p1.length : 0) ? '지금은 쓰지 않아요' : '다 짰어요. 작전 개시!를 누르세요') : '';
     b.classList.toggle('hint', !!TUT && planning && !locked && !b.disabled);
     if (b.dataset.a==='ranged'){ const no = !!sel && !canShoot(sel); b.style.display = no ? 'none' : ''; if (no && mode==='ranged') mode = null; }   // a class without a ranged attack has no ranged button
   });
@@ -1582,9 +1586,11 @@ async function newRound(){
   sel = PLAYERS.find(p => alive(S,p)); picked = sel; strongTurn = sel; lastSel = null;
   say('적이 계획 중…'); render();
   if (skipRoundBanner) skipRoundBanner = false;     // straight after the tutorial: its 승리 overlay already led into this round
-  else await banner(round === 1 ? `${stage}단계` : `라운드 ${round}`, round === 1 ? `${N}×${N} · 라운드 1` : `${stage}단계 · ${N}×${N}`);
+  else await banner(round === 1 ? `스테이지 ${stage}/3` : `라운드 ${round}`, round === 1 ? '라운드 1' : `스테이지 ${stage}/3`);
   await sleep(30);                                // let the screen update before the AI thinks
   // Joint Command (Hybrid Fighter): first end an expired / broken command, then let a Hybrid decide whether to issue a new one. The commander plans first.
+  if (round === 1) await newEnemyTips();
+  if (pendingRuleHint){ pendingRuleHint = false; ruleHint(); }                                     // enemy types this player has not met yet get a short introduction
   const D = { round, ended:'', cm:null, tops:null, issued:false, per:{}, start:{} };   // debug record of this round's AI decisions (see the debug panel)
   if (CMD && (round - CMD.issued >= CMD_ROUNDS || !alive(S, CMD.cmdr) || !alive(S, CMD.target))){
     D.ended = round - CMD.issued >= CMD_ROUNDS ? '2라운드 경과' : !alive(S, CMD.cmdr) ? '지휘관 쓰러짐' : '표적 쓰러짐';
@@ -1645,9 +1651,9 @@ function setStage(st){
   setV('ap',AP); setV('reach',Math.max(0,AP-1)); document.querySelectorAll('.v-apd').forEach(e => e.innerHTML = APD(AP));
   buildRulesCards();                                                                      // the class cards in the rules, from the current class table
   document.title = '예측 턴제 전투 ' + N + '×' + N;
-  $('stagetag').textContent = `${stage}단계 · ${N}×${N}`;
+  $('stagetag').textContent = `스테이지 ${stage}/3`;
 }
-let skipRoundBanner = false;
+let skipRoundBanner = false, pendingRuleHint = false;      // pendingRuleHint: show the "rules were added" note once the new-enemy tips (if any) are closed
 function startStage(st){
   hide('menu'); hide('result');
   setStage(st); newGame();
@@ -1660,9 +1666,23 @@ async function banner(title, sub, ms = 1300){
   const an = $('banner').animate([ { opacity:0 }, { opacity:1, offset:.18 }, { opacity:1, offset:.8 }, { opacity:0 } ], { duration:ms, easing:'ease-in-out' });
   await sleep(ms); hide('banner');
 }
+// ---------- "새로 등장하는 적": shown once, at the start of a stage, for the enemy types the player has not met yet ----------
+let memSeen = [];                                        // fallback when localStorage is not available
+const seenTips = () => { try { return [...new Set([...(JSON.parse(localStorage.getItem('seenTips') || '[]')), ...memSeen])]; } catch (e) { return memSeen; } };
+const markTips = list => { memSeen = [...new Set([...memSeen, ...list])]; try { localStorage.setItem('seenTips', JSON.stringify(seenTips())); } catch (e) {} };
+async function newEnemyTips(){
+  const fresh = CLASS_KEYS.filter(c => ENEMIES.some(e => UNITS[e].cls === c) && !seenTips().includes(c));
+  if (!fresh.length) return;
+  markTips(fresh);
+  const box = $('tips');
+  box.querySelector('.tcards').innerHTML = fresh.map(c => classCardHTML(c, { unit:ENEMIES.find(e => UNITS[e].cls === c), tip:true })).join('');
+  show('tips');
+  await new Promise(res => { $('tipsok').onclick = res; });
+  hide('tips');
+}
 function showMenu(){
   phase = 'menu'; hide('result'); hide('banner'); show('menu');
-  TUT = null; $('coach').classList.remove('show'); syncTip(null); syncActTip(null);   // leaving mid-tutorial just drops it
+  TUT = null; $('coach').classList.remove('show', 'on', 'dim'); syncTip(null); syncActTip(null);   // leaving mid-tutorial just drops it
   $('extra').style.display = '';                                                         // the rules are there again (they are hidden only during the tutorial)
   $('tutbtn').style.display = tutDone() ? '' : 'none';                                  // anyone who has started before gets the tutorial-only path
 }
@@ -1716,23 +1736,29 @@ const LESSONS = [
   { title:'대결', seq:[['guard'], ['melee']], done:'칼이 맞부딪히면 대결이 벌어집니다.',
     make:(a, e) => ({ plan:[mk('move', { to:a, cost:mdist(e, a) }), mk('melee')], cells:[],
       text:`적이 1단계에 이 칸으로 들어와 2단계에 근접해요. 버튼을 순서대로 누르세요: 1단계 🛡️ 방어 → 2단계 ⚔️ 근접. 적과 같은 2단계에 근접하면 칼이 부딪혀 대결이 시작됩니다(1단계에 근접하면 적이 아직 들어오는 중이라 대결이 되지 않아요). 제한 시간은 첫 클릭부터 흘러요. 져도 실전처럼 맞고 밀려납니다. (금색 ${APD(1, true)}은 방어 충전 보너스 AP${APD(1)}예요.)`,
-      goal:p => p.length >= 2 && p[0].t === 'guard' && p[1].t === 'melee', fail:'1단계는 🛡️ 방어, 2단계는 ⚔️ 근접으로 짜 주세요.' }) }
+      goal:p => p.length >= 2 && p[0].t === 'guard' && p[1].t === 'melee', fail:'1단계는 🛡️ 방어, 2단계는 ⚔️ 근접으로 짜 주세요.' }) },
+  // the last lesson is free: every action, the enemy plans for itself (the real AI) and the lessons repeat as rounds until the practice enemy falls
+  { title:'마무리', free:true, done:'', make:(a, e) => ({ plan:null, cells:[],
+      text:`이제 자유롭게 계획하세요. 지금까지 배운 행동을 모두 쓸 수 있습니다. 적이 스스로 움직이니 계획을 보고 앞질러 보세요. <b>적을 쓰러뜨리면</b> 튜토리얼이 끝납니다.`,
+      goal:p => p.length >= 1, fail:'행동을 하나 이상 계획해 주세요.' }) }
 ];
 function tutCoach(){
   const l = TUT.lesson, n = TUT.idx + 1;
   $('coach').querySelector('.cp').innerHTML = '튜토리얼<br>' + LESSONS.map((_, i) => i < TUT.idx ? '●' : i === TUT.idx ? '◉' : '○').join(' ');
   $('coach').querySelector('.ct').textContent = `레슨 ${n}/${LESSONS.length} · ${l.title}`;
   $('coach').querySelector('.cx').innerHTML = l.text; $('coach').querySelector('.cf').textContent = '';
-  $('coach').classList.add('show');
+  $('coach').classList.remove('dim'); $('coach').classList.add('on', 'show');
 }
 function tutLesson(){                                   // start the next lesson from the situation the last one left
   const st = LESSONS[TUT.idx];
   for (const k of ALL){ S[k].g = false; S[k].heat = 0; S[k].earn = false; }
-  S.p1.hp = Math.max(S.p1.hp, 1); S.e1.hp = Math.max(S.e1.hp, 1);                   // practice: nobody falls
+  S.p1.hp = Math.max(S.p1.hp, 1); S.e1.hp = Math.max(S.e1.hp, 1);                   // practice: nobody falls (until the free last lesson, where only the enemy can)
+  if (st.free){ S.e1.hp = Math.min(S.e1.hp, 4); if (!TUT.snap) TUT.snap = { S:clone(S), round }; }   // (the start of the free lesson is kept for a retry)
   const l = TUT.lesson = { ...st, ...st.make(S.p1.pos, S.e1.pos) };
-  phase = 'plan'; mode = null; pending = null; myPlans = { p1:[] }; foePlans = { e1:l.plan };
+  phase = 'plan'; mode = null; pending = null; myPlans = { p1:[] }; foePlans = { e1:null };
+  foePlans.e1 = l.free ? aiPlan(S, 'e1', {}) : l.plan;
   sel = picked = 'p1'; strongTurn = 'p1'; lastSel = null; CMD = null;
-  $('stagetag').textContent = `튜토리얼 · ${N}×${N}`;
+  $('stagetag').textContent = '스테이지 1/3';                                   // the tutorial counts as part of stage 1
   say(`레슨 ${TUT.idx + 1}/${LESSONS.length} — AP ${APD(apOf('p1'))}만큼 계획하세요.` + (S.p1.bonus ? ` ⚡ 방어 충전으로 이번 라운드만 보너스 AP${APD(1)} +${APD(1, true)}!` : ''));
   tutCoach(); render();
 }
@@ -1754,18 +1780,28 @@ function tutFight(){                                    // check the plan agains
     const c = $('coach'); c.querySelector('.cf').textContent = l.fail;
     c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); return;
   }
-  $('coach').classList.remove('show'); battle();
+  $('coach').classList.add('dim'); battle();               // the lesson text stays where it is (dimmed) during the fight
 }
 async function tutAfterBattle(){
   const l = TUT.lesson, last = TUT.idx >= LESSONS.length - 1;
+  if (last && teamDown(S, PLAYERS)){                     // the free lesson can be lost like any battle (a tie counts as lost)
+    phase = 'over'; render(); say('패배'); await sleep(900); showResult(false); return;
+  }
+  if (last && !teamDown(S, ENEMIES)){                    // the free lesson goes on, as another round, until the practice enemy has fallen
+    for (const k of ALL){ S[k].bonus = alive(S,k) && S[k].earn ? 1 : 0; S[k].earn = false; }
+    round++; tutLesson(); return;
+  }
   await banner(last ? '승리!' : '잘했어요!', last ? (TUT.only ? '메인 메뉴로 돌아갑니다' : '적이 증원되었습니다.<br>진짜 전투가 시작됩니다.') : l.done, last ? (TUT.only ? 1800 : 3600) : 1700);   // a longer beat before round 1, with the news about the rules
   for (const k of ALL){ S[k].bonus = alive(S,k) && S[k].earn ? 1 : 0; S[k].earn = false; }   // a successful guard charges +1 AP for the next lesson
   if (last) return endTutorial();
   TUT.idx++; tutLesson();
 }
+function tutRetry(){                                     // after a defeat in the free lesson: the same lesson again, from the situation it started in
+  hide('result'); S = clone(TUT.snap.S); round = TUT.snap.round; tutLesson();
+}
 function endTutorial(){                                 // finished (there is no skipping): remember it, then start the real game (or, on the tutorial-only path, go back to the menu)
-  const only = TUT && TUT.only; tutMark(); TUT = null; $('coach').classList.remove('show');
-  if (only) showMenu(); else { $('extra').style.display = ''; skipRoundBanner = true; startStage(1); ruleHint(); }
+  const only = TUT && TUT.only; tutMark(); TUT = null; $('coach').classList.remove('show', 'on', 'dim');
+  if (only) showMenu(); else { $('extra').style.display = ''; skipRoundBanner = true; pendingRuleHint = true; startStage(1); }
 }
 // after the tutorial: a note at the bottom of the screen and a pulsing "게임 규칙" heading say that the rules can be read below
 function ruleHint(){
@@ -1786,8 +1822,10 @@ function showResult(won){
     $('rtitle').textContent = '게임 클리어!'; $('rsub').textContent = `모든 단계를 클리어했습니다. 수고하셨습니다!`;
     add('처음부터 다시 (1단계)', () => startStage(1)); add('메인 메뉴', showMenu, true);
   } else {
-    $('rtitle').textContent = '패배'; $('rsub').textContent = `${stage}단계에서 쓰러졌습니다. 다시 도전해 보세요.`;
-    add('다시 도전', () => startStage(stage)); add('메인 메뉴', showMenu, true);
+    $('rtitle').textContent = '패배';
+    if (TUT){ $('rsub').textContent = '마무리 전투에서 쓰러졌습니다. 다시 도전해 보세요.'; add('다시 도전', tutRetry); }      // lost in the tutorial's free lesson: retry that lesson from its start
+    else { $('rsub').textContent = `${stage}단계에서 쓰러졌습니다. 다시 도전해 보세요.`; add('다시 도전', () => startStage(stage)); }
+    add('메인 메뉴', showMenu, true);
   }
   show('result');
 }
